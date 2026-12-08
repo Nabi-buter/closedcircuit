@@ -129,8 +129,8 @@ const lobby = {
     { id: 'shoes', make: (root) => shoes(root, 0.45, -3.4, 0.1) },
   ],
   figures: [
-    { from: [0.0, -10.35], to: [0.6, -1.7] },
-    { from: [-3.4, -5.3], to: [-0.6, -1.8], tilt: -0.18 },
+    { from: [0.0, -10.35], to: [0.5, -2.9] },
+    { from: [-3.4, -5.3], to: [-0.5, -2.8], tilt: -0.18 },
   ],
 };
 
@@ -197,8 +197,8 @@ const corridor = {
     { id: 'shoes', make: (root) => shoes(root, -0.1, -6.2, 0) },
   ],
   figures: [
-    { from: [0.0, -25.3], to: [0.2, -1.7] },
-    { from: [-1.05, -10.5], to: [-0.2, -1.7], tilt: -0.1, turn: 1.2 },
+    { from: [0.0, -25.3], to: [0.15, -2.6] },
+    { from: [-1.05, -10.5], to: [-0.2, -2.6], tilt: -0.1, turn: 1.2 },
   ],
 };
 
@@ -552,7 +552,6 @@ const security = {
   ],
   extras: [{ id: 'doll', make: (root) => doll(root, -1.4, 0.74, -3.95, 0.35, 1.0) }],
   figures: [{ from: [2.0, -1.9], to: [0.75, -1.4], tilt: 0.25 }],
-  behind: [-0.48, -2.5], // 게임 오버: 의자 바로 뒤(왼쪽 어깨 너머)
 };
 
 export const ROOMS = [lobby, corridor, office, storage, stair, parking, security];

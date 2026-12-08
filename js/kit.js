@@ -253,39 +253,142 @@ export function door(R, parent, x, y, z, ry, o = {}) {
   return g;
 }
 
-// ───────── 인물(정체불명의 형체): 마르고 키가 큰 어두운 사람
+// ───────── 인물(정체불명의 형체): 흰 옷을 입은 마른 여자. 긴 머리가 얼굴을 덮고, 가까이 오면 고개를 든다
+let faceT = null, hairT = {}, plateT = null;
+function faceMap() { // 구 UV에 맞춘 얼굴(u=0.25가 정면). 잿빛 피부, 텅 빈 검은 눈, 흘러내린 자국, 힘없이 벌어진 입
+  return (faceT ||= ctex(1024, 512, (c, w, h) => {
+    let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const cx = 256, ey = 226, my = 344;
+    c.fillStyle = '#b9b4a6'; c.fillRect(0, 0, w, h);
+    const blot = (x, y, rx, ry, a, col = '20,10,8') => {
+      c.save(); c.translate(x, y); c.scale(1, ry / rx);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = g; c.fillRect(-rx, -rx, rx * 2, rx * 2); c.restore();
+    };
+    // 얼룩덜룩한 피부: 멍, 때, 핏기 없는 반점
+    for (let i = 0; i < 70; i++) blot(cx + (r() - 0.5) * 260, 120 + r() * 300, 10 + r() * 34, 8 + r() * 26, 0.12 + r() * 0.16, r() < 0.5 ? '70,72,60' : '80,55,50');
+    for (let i = 0; i < 14000; i++) { const v = 60 + r() * 120; c.fillStyle = `rgba(${v},${v * 0.95},${v * 0.85},${r() * 0.08})`; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
+    // 위아래로 어두워지는 명암(이마 위, 턱 아래)
+    const vg = c.createLinearGradient(0, 0, 0, h); vg.addColorStop(0, 'rgba(15,12,10,.6)'); vg.addColorStop(0.28, 'rgba(15,12,10,0)'); vg.addColorStop(0.75, 'rgba(15,12,10,0)'); vg.addColorStop(0.9, 'rgba(15,12,10,.7)'); c.fillStyle = vg; c.fillRect(0, 0, w, h);
+    // 꺼진 볼과 관자놀이, 코 밑 그늘
+    blot(cx - 70, 300, 40, 56, 0.45, '35,30,28'); blot(cx + 70, 300, 40, 56, 0.45, '35,30,28');
+    blot(cx - 96, 214, 26, 40, 0.4, '35,30,28'); blot(cx + 96, 214, 26, 40, 0.4, '35,30,28');
+    blot(cx, 312, 22, 8, 0.5, '30,22,20');
+    // 정맥
+    c.strokeStyle = 'rgba(55,65,75,.3)'; c.lineWidth = 1.4;
+    for (let i = 0; i < 22; i++) { c.beginPath(); let x = cx + (r() - 0.5) * 240, y = 140 + r() * 240; c.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (r() - 0.5) * 16; y += 4 + r() * 10; c.lineTo(x, y); } c.stroke(); }
+    // 눈: 불규칙하게 번진 검은 눈두덩, 크고 새까만 눈, 아주 작은 반사광
+    for (const k of [-1, 1]) {
+      const x = cx + k * 42;
+      for (let i = 0; i < 6; i++) blot(x + (r() - 0.5) * 18, ey + (r() - 0.4) * 14, 40 + r() * 16, 28 + r() * 12, 0.35, '8,5,5');
+      blot(x, ey, 30, 22, 1, '3,2,2');
+      c.fillStyle = '#010101'; c.beginPath(); c.ellipse(x, ey + 1, 21, 15, k * 0.12, 0, 7); c.fill();
+      c.fillStyle = 'rgba(225,230,225,.8)'; c.beginPath(); c.arc(x - k * 5, ey - 5, 2, 0, 7); c.fill();
+      // 눈 밑으로 흘러내린 검붉은 자국(가늘고 길게, 갈라지며)
+      for (let j = 0; j < 4; j++) {
+        let xx = x + (j - 1.5) * 8 + (r() - 0.5) * 6, yy = ey + 12; const wd = 2 + r() * 5, len = 70 + r() * 170;
+        c.lineCap = 'round';
+        while (yy < ey + len) { c.strokeStyle = `rgba(${30 + r() * 20},6,5,${0.8 - (yy - ey) / (len * 2)})`; c.lineWidth = Math.max(1, wd * (1 - (yy - ey) / (len * 1.3))); c.beginPath(); c.moveTo(xx, yy); xx += (r() - 0.5) * 2.5; yy += 6; c.lineTo(xx, yy); c.stroke(); }
+      }
+    }
+    // 금 간 피부
+    c.strokeStyle = 'rgba(20,12,10,.6)'; c.lineWidth = 1;
+    for (let i = 0; i < 16; i++) { c.beginPath(); let x = cx + (r() - 0.5) * 180, y = 150 + r() * 230; c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 20; y += (r() - 0.3) * 14; c.lineTo(x, y); } c.stroke(); }
+    // 입: 힘없이 아래로 벌어진 구멍(입꼬리가 처짐), 부러진 이 몇 개, 갈라진 입술
+    blot(cx, my + 6, 64, 34, 0.55, '25,10,9');
+    c.fillStyle = '#050202'; c.beginPath();
+    c.moveTo(cx - 46, my + 4); c.bezierCurveTo(cx - 28, my - 8, cx + 24, my - 9, cx + 44, my + 6);
+    c.bezierCurveTo(cx + 34, my + 30, cx + 14, my + 48, cx - 2, my + 50); c.bezierCurveTo(cx - 20, my + 48, cx - 36, my + 28, cx - 46, my + 4); c.fill();
+    for (const [dx, hh] of [[-22, 9], [-11, 13], [3, 7], [15, 12], [27, 6]]) { c.fillStyle = `rgba(${120 + r() * 30},${108 + r() * 25},${78 + r() * 20},.9)`; c.beginPath(); c.moveTo(cx + dx - 4, my - 3); c.lineTo(cx + dx + 4, my - 3); c.lineTo(cx + dx + 2 + r() * 2, my - 3 + hh); c.lineTo(cx + dx - 3, my - 3 + hh * 0.7); c.fill(); }
+    c.strokeStyle = 'rgba(60,30,28,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 48, my + 3); c.bezierCurveTo(cx - 28, my - 11, cx + 24, my - 12, cx + 46, my + 5); c.stroke();
+    for (const k of [-1, 1]) for (let j = 0; j < 2; j++) { let xx = cx + k * (34 + j * 8), yy = my + 18; c.strokeStyle = 'rgba(35,6,5,.85)'; c.lineWidth = 3.5 - j; while (yy < my + 80 + r() * 50) { c.beginPath(); c.moveTo(xx, yy); xx += (r() - 0.5) * 2.5; yy += 6; c.lineTo(xx, yy); c.stroke(); } }
+    // 얼굴 바깥(머리카락에 덮이는 쪽)은 어둡게
+    const fade = c.createLinearGradient(0, 0, w, 0);
+    fade.addColorStop(0, 'rgba(8,6,6,.95)'); fade.addColorStop(0.11, 'rgba(8,6,6,0)'); fade.addColorStop(0.39, 'rgba(8,6,6,0)'); fade.addColorStop(0.5, 'rgba(8,6,6,.95)'); fade.addColorStop(1, 'rgba(8,6,6,.95)');
+    c.fillStyle = fade; c.fillRect(0, 0, w, h);
+  }));
+}
+function hairMap(solidTop = true) { // 가닥이 보이는 긴 머리(알파). solidTop이면 윗부분은 빽빽하게
+  return (hairT[solidTop] ||= ctex(256, 512, (c, w, h) => {
+    let s = 3; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    c.clearRect(0, 0, w, h);
+    if (solidTop) { c.fillStyle = '#0a0807'; c.fillRect(0, 0, w, h * 0.35); }
+    for (let i = 0; i < 520; i++) {
+      let x = r() * w; const len = h * (0.5 + r() * 0.5), wd = 1 + r() * 2.5;
+      c.strokeStyle = `rgba(${6 + r() * 14},${5 + r() * 10},${5 + r() * 8},${0.75 + r() * 0.25})`; c.lineWidth = wd; c.beginPath(); c.moveTo(x, 0);
+      for (let y = 0; y < len; y += 16) { x += (r() - 0.5) * 3; c.lineTo(x, y); }
+      c.stroke();
+    }
+  }));
+}
 export function figure(parent, o = {}) {
-  const g = grp(parent), b = grp(g); b.rotation.x = o.lean ?? 0.06;
-  const cloth = M('figcloth', { color: 0x0d0d0c, rough: 1, tex: 'fabric', bump: 0.4 });
-  const pants = M('figpants', { color: 0x10100f, rough: 1, tex: 'fabric', bump: 0.4 });
-  const skin = M('figskin', { color: 0x2c2925, rough: 0.7 });
-  const s = o.h ? o.h / 1.9 : 1; g.scale.setScalar(s);
+  const g = grp(parent), b = grp(g); b.rotation.x = o.lean ?? 0.07;
+  const s = o.h ? o.h / 1.8 : 1; g.scale.setScalar(s);
+  const dress = M('figdress', { color: 0x9e9a8e, rough: 0.95, tex: 'plaster', bump: 0.4 });
+  const skin = M('figskin2', { color: 0xbab4a6, rough: 0.55 });
+  const hair = M('fighair2', { color: 0x0a0807, rough: 0.85, map: hairMap() }); hair.alphaTest = 0.35; hair.side = T.DoubleSide; hair.map = hairMap(); hair.color.set(0x0a0807);
+  // 원피스(어깨부터 발목까지), 맨발
+  const d = lathe(b, dress, [[0, 0.07], [0.27, 0.07], [0.24, 0.3], [0.2, 0.6], [0.165, 0.85], [0.14, 1.02], [0.155, 1.2], [0.16, 1.32], [0.15, 1.4], [0.09, 1.46], [0.05, 1.47], [0, 1.47]], 0, 0, 0, 22);
+  d.scale.set(1, 1, 0.68);
+  for (const k of [-1, 1]) { ball(b, skin, 0.04, k * 0.08, 0.02, 0.1, 1, 0.5, 1.6, 10); capsule(b, skin, 0.03, 0.06, k * 0.08, 0.06, 0.02, 0, 0, 0); }
+  // 길고 가는 팔, 긴 손가락
   for (const k of [-1, 1]) {
-    capsule(b, pants, 0.07, 0.42, k * 0.095, 0.27, 0, 0, 0, k * 0.02);
-    capsule(b, pants, 0.078, 0.42, k * 0.1, 0.72, 0.005, 0, 0, k * 0.01);
-    box(b, M('figshoe', { color: 0x070707, rough: 0.6 }), 0.1, 0.07, 0.24, k * 0.09, 0, 0.04, { r: 0.03 });
+    const sh = grp(b, k * 0.17, 1.4, 0); sh.rotation.z = k * 0.09; sh.rotation.x = -(o.arm ?? 0) * (k === 1 ? 1 : 0.4) - 0.05;
+    capsule(sh, skin, 0.034, 0.32, 0, -0.2, 0);
+    capsule(sh, skin, 0.028, 0.32, 0, -0.56, 0.015, 0.05);
+    const hd = grp(sh, 0, -0.78, 0.02); ball(hd, skin, 0.032, 0, 0, 0, 0.7, 1.2, 0.5, 10);
+    for (let f = 0; f < 4; f++) capsule(hd, skin, 0.007, 0.08, (f - 1.5) * 0.012, -0.08 - Math.abs(f - 1.5) * 0.006, 0.004, 0.08, 0, (f - 1.5) * 0.06);
   }
-  box(b, pants, 0.34, 0.2, 0.2, 0, 0.88, 0, { r: 0.08 });
-  const torso = capsule(b, cloth, 0.16, 0.44, 0, 1.28, 0); torso.scale.set(1.0, 1, 0.6);
-  ball(b, cloth, 0.075, -0.17, 1.53, 0, 1, 0.7, 0.85); ball(b, cloth, 0.075, 0.17, 1.53, 0, 1, 0.7, 0.85);
-  const arm = o.arm ?? 0;
-  for (const k of [-1, 1]) {
-    const sh = grp(b, k * 0.215, 1.54, 0); sh.rotation.z = k * 0.07; sh.rotation.x = k === 1 ? -arm : 0;
-    capsule(sh, cloth, 0.052, 0.3, 0, -0.2, 0);
-    capsule(sh, cloth, 0.045, 0.3, 0, -0.56, 0.02, 0.06);
-    ball(sh, skin, 0.045, 0, -0.8, 0.03, 0.8, 1.5, 0.6);
+  cyl(b, skin, 0.032, 0.04, 0.12, 0, 1.44, 0);
+  // 머리: 평소에는 고개를 떨군 채(머리카락이 얼굴을 덮음), 가까이 오면 고개를 들어 카메라를 본다
+  const head = grp(b, 0, 1.58, 0.01); head.rotation.z = o.tilt ?? 0; head.rotation.x = o.eyes ? -0.32 : 0.5;
+  const fm = new T.MeshStandardMaterial({ map: faceMap(), roughness: 0.6, color: 0xffffff });
+  ball(head, fm, 0.1, 0, 0.1, 0, 0.82, 1.2, 0.95, 40);
+  ball(head, skin, 0.016, 0, 0.088, 0.09, 0.8, 1.7, 1.1, 12); // 코
+  for (const k of [-1, 1]) ball(head, skin, 0.022, k * 0.048, 0.082, 0.074, 1, 0.7, 0.7, 10); // 광대
+  const hairSolid = M('fighairsolid', { color: 0x090706, rough: 0.8 });
+  const cap = mesh(head, new T.SphereGeometry(0.106, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.36), hairSolid, 0, 0.105, -0.008); cap.scale.set(0.86, 1.2, 1.0); // 정수리(이마선까지)
+  const nape = mesh(head, new T.SphereGeometry(0.108, 20, 14, Math.PI * 0.75, Math.PI * 1.5, 0, Math.PI * 0.75), hairSolid, 0, 0.1, -0.012); nape.scale.set(0.88, 1.18, 1.0); // 뒤통수
+  const back = mesh(head, new T.CylinderGeometry(0.1, 0.19, 0.78, 20, 1, true, Math.PI * 0.16, Math.PI * 1.68), hair, 0, -0.24, -0.01); back.userData.noShadow = true;
+  const strands = M('fighairstrand', { color: 0x0a0807, rough: 0.85, map: hairMap(false) }); strands.alphaTest = 0.35; strands.side = T.DoubleSide;
+  for (const k of [-1, 1]) { // 얼굴 양옆으로 늘어진 앞머리
+    const f = mesh(head, new T.PlaneGeometry(0.075, 0.62), strands, k * 0.072, -0.18, 0.07, -0.08, k * 0.35, k * 0.04); f.userData.noShadow = true;
   }
-  cyl(b, skin, 0.045, 0.05, 0.12, 0, 1.6, 0.01);
-  const head = grp(b, 0, 1.72, 0.03); head.rotation.z = o.tilt ?? 0; head.rotation.x = 0.12;
-  ball(head, skin, 0.105, 0, 0.1, 0, 0.92, 1.18, 1);
-  ball(head, M('fighair', { color: 0x050505, rough: 0.9 }), 0.11, 0, 0.14, -0.012, 0.95, 1.1, 1.0).scale.set(0.97, 1.12, 1.0);
-  if (o.eyes) {
-    const em = M('figeye', { color: 0x000000, emissive: 0xdfe8d8, ei: 1.6 });
-    for (const k of [-1, 1]) ball(head, em, 0.011, k * 0.035, 0.1, 0.098);
+  if (o.eyes) { // 고개를 들면 한 가닥이 얼굴 한쪽을 가른다
+    const st = mesh(head, new T.PlaneGeometry(0.05, 0.42), strands, 0.03, -0.06, 0.1, 0.12, 0.1, -0.12); st.userData.noShadow = true;
   }
-  g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  if (o.eyes) { const gl = M('figglint', { color: 0x000000, emissive: 0xe8efe6, ei: 0.9 }); for (const k of [-1, 1]) ball(head, gl, 0.0035, k * 0.036, 0.115, 0.093, 1, 1, 1, 6); }
+  g.traverse((m) => { if (m.isMesh && !m.userData.noShadow) { m.castShadow = true; m.receiveShadow = true; } });
   return g;
 }
+// 점프 스케어용 얼굴 판: 렌즈 바로 앞에서 보이는 얼굴과 머리카락을 한 장으로 그린다(장면 조명·색보정·노이즈는 그대로 받는다)
+export function facePlate(parent) {
+  const t = plateT ||= ctex(512, 720, (c, w, h) => {
+    let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const fx = 256, fy = 318, rx = 112, ry = 158, src = faceMap().image;
+    const strand = (x0, y0, len, wd, a, drift = 0) => {
+      c.strokeStyle = `rgba(${6 + r() * 10},${5 + r() * 8},${4 + r() * 6},${a})`; c.lineWidth = wd; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0);
+      let x = x0; for (let y = y0; y < y0 + len; y += 12) { x += (r() - 0.5) * 4 + drift; c.lineTo(x, y); } c.stroke();
+    };
+    // 뒤로 늘어진 머리 덩어리
+    c.fillStyle = '#080605'; c.beginPath(); c.ellipse(fx, fy - 40, rx + 40, ry + 30, 0, Math.PI, 0); c.lineTo(fx + rx + 120, h); c.lineTo(fx - rx - 120, h); c.closePath(); c.fill();
+    for (let i = 0; i < 260; i++) { const x = fx + (r() - 0.5) * (rx * 2 + 220); strand(x, 120 + r() * 120, h, 1 + r() * 3, 0.9, (x - fx) * 0.004); }
+    // 얼굴(타원으로 오려 붙임)
+    c.save(); c.beginPath(); c.ellipse(fx, fy, rx, ry, 0, 0, Math.PI * 2); c.clip();
+    c.drawImage(src, 148, 96, 216, 380, fx - rx - 6, fy - ry, rx * 2 + 12, ry * 2 + 8);
+    const g = c.createRadialGradient(fx, fy + 10, rx * 0.5, fx, fy, ry * 1.02); g.addColorStop(0, 'rgba(8,6,6,0)'); g.addColorStop(1, 'rgba(8,6,6,.9)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.restore();
+    // 앞머리: 이마를 덮고 얼굴 양옆을 가리며, 몇 가닥은 얼굴을 가로지른다
+    c.fillStyle = '#080605'; c.beginPath(); c.moveTo(fx - rx - 20, fy - 40); c.quadraticCurveTo(fx - 40, fy - ry - 10, fx + 30, fy - ry + 20); c.quadraticCurveTo(fx + rx, fy - ry + 10, fx + rx + 24, fy - 20); c.lineTo(fx + rx + 30, fy - ry - 40); c.lineTo(fx - rx - 30, fy - ry - 40); c.fill();
+    for (let i = 0; i < 90; i++) strand(fx - rx - 30 + r() * 70, fy - ry + r() * 60, 300 + r() * 260, 1.5 + r() * 2.5, 0.95, -0.15 + r() * 0.3);
+    for (let i = 0; i < 110; i++) strand(fx + rx - 70 + r() * 90, fy - ry + r() * 50, 320 + r() * 260, 1.5 + r() * 3, 0.95, -0.2 + r() * 0.25);
+    for (let i = 0; i < 9; i++) strand(fx - 40 + r() * 110, fy - ry + 30, 220 + r() * 220, 1 + r() * 1.6, 0.85, (r() - 0.6) * 1.2);
+  });
+  const m = new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.04, roughness: 0.7, depthWrite: false });
+  const p = plane(parent, m, 0.4, 0.5625, 0, 0, 0); p.userData.noShadow = true; p.visible = false; p.renderOrder = 10;
+  return p;
+}
+
 // 앉아 있는 사람(뒷모습): 감시실의 '당신'
 export function seated(parent, x, z, ry = 0) {
   const g = grp(parent, x, 0, z, ry), cloth = M('jacket', { color: 0x23262a, rough: 0.95, tex: 'fabric', bump: 0.5 });

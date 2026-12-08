@@ -1,5 +1,5 @@
 // 3D 장면을 굽는 렌더러. 방마다 장면을 한 번 만들고, 이상 현상에 따라 보이기/위치만 바꿔 다시 찍는다.
-import { T, Rig, figure } from './kit.js';
+import { T, Rig, figure, facePlate } from './kit.js';
 
 export const W = 640, H = 360;
 let renderer = null, env = null;
@@ -28,10 +28,13 @@ function build(room) {
   for (const e of room.extras) { const g = e.make(root, R); g.visible = false; extras.set(e.id, g); }
   const figs = room.figures.map((f) => [figure(root, { tilt: f.tilt, h: f.h }), figure(root, { tilt: f.tilt, h: f.h, eyes: true, arm: f.arm })]);
   figs.flat().forEach((g) => (g.visible = false));
+  // 점프 스케어 때만 켜는 렌즈 옆 보조광(적외선 조명처럼): 얼굴이 어둠에 묻히지 않게
+  const scareLight = new T.PointLight(0xdde6da, 0, 2.5, 2); scene.add(scareLight);
+  const plate = facePlate(scene);
   root.traverse((m) => { if (m.isMesh && !m.userData.noShadow) { m.castShadow = true; m.receiveShadow = true; } });
   const v = room.view, cam = new T.PerspectiveCamera(v.fov ?? 60, W / H, 0.05, 90);
   cam.position.set(...v.pos); cam.lookAt(new T.Vector3(...v.look));
-  return { scene, R, objs, extras, figs, cam };
+  return { scene, R, objs, extras, figs, cam, scareLight, plate };
 }
 
 // 굽기: 장면을 찍어 2D 캔버스(c)에 옮긴다
@@ -45,6 +48,7 @@ export function renderRoom(room, an, dark, c) {
   }
   for (const [id, g] of b.extras) g.visible = !!(an && an.kind === 'extra' && an.target === id);
   b.figs.flat().forEach((g) => (g.visible = false));
+  b.scareLight.intensity = 0; b.plate.visible = false;
   if (an && an.kind === 'scare') placeScare(room, b, an);
   else if (an && an.kind === 'figure' && b.figs[an.target]) {
     const f = room.figures[an.target], p = Math.round((an.p || 0) * 20) / 20, k = p * p;
@@ -63,12 +67,17 @@ export function renderRoom(room, an, dark, c) {
 
 // 게임 오버 연출: 'behind'는 정해진 자리(감시실이면 의자 바로 뒤), 'face'는 렌즈 바로 앞
 function placeScare(room, b, an) {
+  if (an.mode === 'none') return; // 인물 없이(조명만 바꿀 때)
   const g = b.figs[0][1], cam = b.cam.position;
   if (an.mode === 'face') {
-    const fwd = new T.Vector3(); b.cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-    const x = cam.x + fwd.x * 0.62, z = cam.z + fwd.z * 0.62;
-    g.position.set(x + 0.04, cam.y - 1.8, z);
-    g.rotation.y = Math.atan2(cam.x - x, cam.z - z);
+    // 렌즈 바로 앞을 가득 채우는 얼굴 판(카메라를 정면으로 본다)
+    const fwd = new T.Vector3(); b.cam.getWorldDirection(fwd);
+    const up = new T.Vector3(0, 1, 0).applyQuaternion(b.cam.quaternion);
+    b.plate.position.copy(cam).addScaledVector(fwd, 0.42).addScaledVector(up, -0.035);
+    b.plate.quaternion.copy(b.cam.quaternion); b.plate.rotateZ(-0.09);
+    b.plate.visible = true;
+    b.scareLight.position.copy(cam).addScaledVector(up, -0.12); b.scareLight.intensity = 0.7;
+    return;
   } else {
     const [x, z] = room.behind || room.figures[0].to;
     g.position.set(x, room.ground ? room.ground(x, z) : 0, z);

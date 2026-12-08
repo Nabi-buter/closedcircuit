@@ -62,7 +62,8 @@ export class Feed {
     // 저해상도 감시 카메라처럼 디테일을 뭉갠다
     c.globalCompositeOperation = 'source-over';
     this.hc.clearRect(0, 0, W / 2, H / 2); this.hc.drawImage(cv, 0, 0, W / 2, H / 2);
-    c.globalAlpha = 0.55; c.drawImage(this.half, 0, 0, W, H); c.globalAlpha = 1;
+    c.globalAlpha = an && an.kind === 'scare' && an.mode === 'face' ? 0.2 : 0.55; // 점프 스케어는 또렷하게
+    c.drawImage(this.half, 0, 0, W, H); c.globalAlpha = 1;
     return cv;
   }
 

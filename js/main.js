@@ -232,7 +232,7 @@ function startDying(reason, cam, sum) {
   dying = { t: 0, reason, cam, sum, cues: {}, dead: 0, flash: 0 };
   snd.setTension(1); snd.static(1.4, 0.3); snd.riser(3.4);
 }
-// 게임 오버 연출: 화면 붕괴 → (그것이 보인 카메라) → 신호 끊김 → 감시실, 당신 뒤에 서 있다 → 렌즈 앞으로 → 신호 없음
+// 게임 오버 연출: 화면 붕괴 → (그것이 보인 카메라) → 신호 끊김 → 감시실(당신만 보임) → 불이 깜빡 → 렌즈 앞에 얼굴 → 신호 없음
 const once = (k, fn) => { if (!dying.cues[k]) { dying.cues[k] = true; fn(); } };
 function dyingFrame(dt) {
   dying.t += dt;
@@ -255,12 +255,13 @@ function dyingFrame(dt) {
   } else if (t < 2.5) {
     once('cut', () => { snd.cut(); snd.static(0.3, 0.4); });
     feedCtx.fillStyle = '#000'; feedCtx.fillRect(0, 0, 1280, 720);
-  } else if (t < 4.1) {
-    // 감시실: 당신은 아직 앉아 있다. 그리고 그 뒤에
-    once('sec', () => { snd.whisper(); snd.heartbeat(); });
-    const dark = Math.random() < (t > 3.4 ? 0.4 : 0.15);
-    feed.present(feedCtx, sec, { kind: 'scare', mode: 'behind', dark }, clock, osd, { glitch: dark ? 0.35 : 0.08 });
-  } else if (t < 4.75) {
+  } else if (t < 3.95) {
+    // 감시실: 의자에 앉은 당신만 보인다. 잠깐의 정적 뒤 불이 깜빡이고…
+    once('sec', () => snd.heartbeat());
+    const dark = (t > 3.55 && t < 3.67) || t > 3.78;
+    if (dark) once('flick', () => snd.cut());
+    feed.present(feedCtx, sec, { kind: 'scare', mode: 'none', dark }, clock, osd, { glitch: dark ? 0.2 : 0.04 });
+  } else if (t < 4.6) {
     once('jump', () => { snd.scream(); snd.sting(); game.classList.add('shake'); });
     flash.classList.toggle('on', Math.random() < 0.7);
     feed.present(feedCtx, sec, { kind: 'scare', mode: 'face' }, clock, osd, { glitch: 0.2 + Math.random() * 0.5 });
@@ -273,7 +274,7 @@ function dyingFrame(dt) {
       feedCtx.fillStyle = '#cfd6c8'; feedCtx.fillText('신호 없음  NO SIGNAL', 640, 340);
       feedCtx.font = '700 22px "Nanum Gothic Coding", monospace'; feedCtx.fillStyle = '#b8402e'; feedCtx.fillText(`${sec.cam}  ${sec.name}`, 640, 392);
     }
-    if (t > 6.4) {
+    if (t > 6.2) {
       const [title, line] = FAIL_TEXT[dying.reason]; const sum = dying.sum, n = sum.n; dying = null;
       showResult({ head: `근무 일지 · ${NIGHTS[n - 1].date} · ${hm(sess.hour)} 기록 중단`, title, lines: [line], sum, next: () => startNight(n), nextLabel: '다시 근무' });
     }
