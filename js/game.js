@@ -33,7 +33,8 @@ export class Session {
     const lim = this.cfg.figureLimit;
     for (const an of this.anoms.values()) {
       if (an.kind !== 'figure') continue;
-      an.p = lim ? Math.min(1, (this.t - an.t0) / lim) : 0;
+      // 지켜보고 있으면 더 빨리 다가온다
+      if (lim) an.p = Math.min(1, an.p + (dt * this.speed / lim) * (an.cam === this.room ? this.cfg.watchMul ?? 2.4 : 1));
       if (lim && an.p >= 1) return this.fail('figure', an.cam);
     }
     if (this.anoms.size >= this.cfg.maxActive) return this.fail('overload', this.room);

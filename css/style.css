@@ -157,6 +157,24 @@ h1 { font: 800 clamp(56px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 
 /* 죽음 연출 */
 #s-game.dying .side, #s-game.dying .bar { opacity: .25; transition: opacity 1s; }
+#s-game { position: relative; }
+#scare-flash { position: absolute; inset: 0; pointer-events: none; z-index: 30; opacity: 0; background: radial-gradient(ellipse at center, rgba(120,0,0,.15), rgba(40,0,0,.85)); mix-blend-mode: multiply; }
+#scare-flash.on { opacity: 1; }
+#s-game.shake .monitor { animation: shake .09s steps(2) infinite; }
+@keyframes shake { 0% { transform: translate(-9px, 5px) scale(1.04); } 50% { transform: translate(8px, -6px) scale(1.06); } 100% { transform: translate(-4px, -3px) scale(1.05); } }
+#s-game.dying .cam canvas { transition: filter .25s; }
+#s-game .cam.dead canvas { filter: brightness(0); }
+@media (prefers-reduced-motion: reduce) { #s-game.shake .monitor { animation: none; } }
+
+/* 브리핑: 카메라 연결(장면 불러오기) */
+.boot { display: flex; gap: 14px; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid #b3ad9b; }
+.boot canvas { width: 176px; aspect-ratio: 16 / 9; background: #050605; flex: none; box-shadow: inset 0 0 0 1px #2a2c27; }
+.boot-info { flex: 1; min-width: 0; font: 13px var(--sys); color: #4e4b41; }
+.boot-info p { margin: 0 0 6px; }
+.boot-bar { height: 4px; background: #c9c3b0; }
+.boot-bar i { display: block; height: 100%; width: 0; background: #3a3a33; transition: width .3s; }
+#boot-sub { margin: 6px 0 0; color: #7a6b58; min-height: 1.2em; }
+.memo .primary:disabled { opacity: .55; cursor: progress; }
 
 @media (max-width: 900px) {
   html, body { overflow: auto; }

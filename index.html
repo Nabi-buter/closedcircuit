@@ -66,12 +66,21 @@
       <p class="memo-head">세원빌딩 관리팀 <span id="brief-date"></span></p>
       <h2 id="brief-title"></h2>
       <div id="brief-text"></div>
-      <button id="btn-go" class="primary">근무 시작</button>
+      <div class="boot" aria-live="polite">
+        <canvas id="boot-cam" width="320" height="180" aria-hidden="true"></canvas>
+        <div class="boot-info">
+          <p id="boot-line">감시 시스템 부팅 중…</p>
+          <div class="boot-bar"><i id="boot-bar"></i></div>
+          <p id="boot-sub"></p>
+        </div>
+      </div>
+      <button id="btn-go" class="primary" disabled>카메라 연결 중…</button>
     </article>
   </section>
 
   <!-- 근무 -->
   <section id="s-game" class="screen">
+    <div id="scare-flash" aria-hidden="true"></div>
     <header class="bar">
       <span class="sys">SEWON B-WING · CCTV CONTROL</span>
       <span id="night-label" class="night"></span>

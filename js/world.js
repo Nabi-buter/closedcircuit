@@ -45,7 +45,8 @@ export function renderRoom(room, an, dark, c) {
   }
   for (const [id, g] of b.extras) g.visible = !!(an && an.kind === 'extra' && an.target === id);
   b.figs.flat().forEach((g) => (g.visible = false));
-  if (an && an.kind === 'figure' && b.figs[an.target]) {
+  if (an && an.kind === 'scare') placeScare(room, b, an);
+  else if (an && an.kind === 'figure' && b.figs[an.target]) {
     const f = room.figures[an.target], p = Math.round((an.p || 0) * 20) / 20, k = p * p;
     const g = b.figs[an.target][p > 0.45 ? 1 : 0];
     const x = f.from[0] + (f.to[0] - f.from[0]) * k, z = f.from[1] + (f.to[1] - f.from[1]) * k;
@@ -60,5 +61,29 @@ export function renderRoom(room, an, dark, c) {
   c.drawImage(renderer.domElement, 0, 0, W, H);
 }
 
-// 처음 화면을 띄우기 전에 셰이더와 장면을 미리 준비(첫 전환 끊김 방지)
-export function warm(rooms, c) { for (const r of rooms) renderRoom(r, null, false, c); }
+// 게임 오버 연출: 'behind'는 정해진 자리(감시실이면 의자 바로 뒤), 'face'는 렌즈 바로 앞
+function placeScare(room, b, an) {
+  const g = b.figs[0][1], cam = b.cam.position;
+  if (an.mode === 'face') {
+    const fwd = new T.Vector3(); b.cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+    const x = cam.x + fwd.x * 0.62, z = cam.z + fwd.z * 0.62;
+    g.position.set(x + 0.04, cam.y - 1.8, z);
+    g.rotation.y = Math.atan2(cam.x - x, cam.z - z);
+  } else {
+    const [x, z] = room.behind || room.figures[0].to;
+    g.position.set(x, room.ground ? room.ground(x, z) : 0, z);
+    g.rotation.y = Math.atan2(cam.x - x, cam.z - z) + 0.15;
+  }
+  g.visible = true;
+}
+
+// 장면을 미리 만들고 모든 물체의 셰이더를 컴파일해 둔다(첫 화면 전환·첫 이상 현상 때 끊김 방지)
+export async function prepare(room) {
+  if (!renderer) init();
+  let b = built.get(room.id);
+  if (!b) { b = build(room); built.set(room.id, b); }
+  const saved = [];
+  b.scene.traverse((o) => { saved.push([o, o.visible]); o.visible = true; });
+  if (renderer.compileAsync) await renderer.compileAsync(b.scene, b.cam); else renderer.compile(b.scene, b.cam);
+  for (const [o, v] of saved) o.visible = v;
+}

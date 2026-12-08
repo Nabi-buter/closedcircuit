@@ -552,6 +552,7 @@ const security = {
   ],
   extras: [{ id: 'doll', make: (root) => doll(root, -1.4, 0.74, -3.95, 0.35, 1.0) }],
   figures: [{ from: [2.0, -1.9], to: [0.75, -1.4], tilt: 0.25 }],
+  behind: [-0.48, -2.5], // 게임 오버: 의자 바로 뒤(왼쪽 어깨 너머)
 };
 
 export const ROOMS = [lobby, corridor, office, storage, stair, parking, security];

@@ -1,11 +1,11 @@
 // CCTV 영상 렌더러.
 // 1) 굽기(bake): 3D 장면을 찍고 색보정+흐림까지 한 장으로 만들어 캐시(정적 장면이므로 매 프레임 다시 찍을 필요가 없다)
 // 2) 출력(present): 광각 왜곡 → 반전/찢김 → 노이즈 → 롤링 바 → 비네팅 → OSD
-import { W, H, renderRoom } from './world.js';
+import { W, H, renderRoom, prepare } from './world.js';
 import { tex } from './tex.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const MAX_CACHE = 30;
+const MAX_CACHE = 48;
 
 export class Feed {
   constructor() {
@@ -26,6 +26,7 @@ export class Feed {
   key(room, an, t) {
     if (!an || an.kind === 'camera') return room.id;
     if (an.kind === 'light') return Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86 ? room.id : room.id + '|dark';
+    if (an.kind === 'scare') return `${room.id}|scare:${an.mode}${an.dark ? '|dark' : ''}`;
     if (an.kind === 'figure') return `${room.id}|f${an.target}:${Math.round((an.p || 0) * 20)}:${an.p > 0.45 ? 'e' : ''}`;
     return `${room.id}|${an.kind}:${an.target}`;
   }
@@ -37,6 +38,16 @@ export class Feed {
     this.cache.set(k, img);
     if (this.cache.size > MAX_CACHE) this.cache.delete(this.cache.keys().next().value);
     return img;
+  }
+
+  // 방마다 장면 준비 → 기본 화면 굽기. onStep(i, room)으로 진행을 알린다(사이사이 화면이 멈추지 않게 한 프레임씩 쉰다)
+  async preload(rooms, onStep) {
+    const breath = () => new Promise((r) => requestAnimationFrame(() => r()));
+    for (let i = 0; i < rooms.length; i++) {
+      await prepare(rooms[i]); await breath();
+      this.get(rooms[i], null, 0); await breath();
+      onStep && onStep(i, rooms[i]);
+    }
   }
 
   bake(room, an, dark) {

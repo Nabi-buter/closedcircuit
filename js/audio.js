@@ -72,6 +72,22 @@ export class Sound {
     this.noise(1.6, { type: 'lowpass', f: 6000, q: 0.5, peak: 0.6, f2: 200 });
     for (const f of [61, 64.7, 92, 131]) this.tone(f, 2.4, { type: 'sawtooth', peak: 0.12, a: 0.02 });
   }
+  // 지켜보는 화면 속 인물이 한 걸음 다가올 때: 둔탁한 발소리 하나
+  step() { this.noise(0.12, { type: 'lowpass', f: 180, q: 1.8, peak: 0.32 }); this.tone(64, 0.1, { peak: 0.12 }); }
+  // 게임 오버: 점점 차오르는 저음 + 고음 긁힘
+  riser(d = 2) {
+    for (const f of [41, 43.5, 58]) this.tone(f, d, { type: 'sawtooth', peak: 0.1, a: d * 0.9, slide: f * 1.5 });
+    this.noise(d, { f: 400, q: 4, peak: 0.12, a: d * 0.9, f2: 3200 });
+  }
+  // 점프 스케어: 찢어지는 비명 같은 소음 + 몸을 울리는 저음
+  scream() {
+    this.noise(1.3, { f: 2600, q: 3, peak: 0.85, a: 0.008, f2: 900 });
+    this.noise(1.0, { f: 5200, q: 6, peak: 0.45, a: 0.008, f2: 1800 });
+    this.noise(1.6, { type: 'lowpass', f: 900, q: 0.7, peak: 0.9, a: 0.005, f2: 80 });
+    for (const f of [740, 783, 1046, 1108]) this.tone(f, 0.9, { type: 'sawtooth', peak: 0.07, a: 0.01, slide: f * 0.55 });
+    for (const f of [36, 38]) this.tone(f, 1.8, { type: 'square', peak: 0.25, a: 0.01, slide: 28 });
+  }
+  cut() { this.noise(0.05, { f: 3000, q: 0.4, peak: 0.5 }); }
   cue(kind) {
     const at = 0.2 + Math.random() * 0.6;
     if (kind === 'figure') for (let i = 0; i < 4; i++) this.noise(0.09, { type: 'lowpass', f: 220, q: 1.5, peak: 0.12, at: at + i * 0.7 });

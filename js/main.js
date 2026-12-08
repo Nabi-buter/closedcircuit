@@ -34,6 +34,8 @@ function resetOverlays() {
   $('#btn-report').disabled = false; scan = null;
   clearTimeout(toastTimer); $('#toast').className = 'toast';
   flickT = 0; feed.dim = 0; document.body.classList.remove('flick');
+  $('#s-game').classList.remove('shake'); $('#scare-flash').classList.remove('on');
+  document.querySelectorAll('#cams .cam.dead').forEach((b) => b.classList.remove('dead'));
 }
 function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); }
 function applySettings() {
@@ -76,6 +78,21 @@ function reveal(box, lines, gap = 650) {
   box.innerHTML = lines.map((l) => `<p>${esc(l)}</p>`).join('');
   [...box.children].forEach((p, i) => setTimeout(() => p.classList.add('on'), 200 + i * gap));
 }
+// 브리핑을 읽는 동안 카메라(3D 장면)를 하나씩 연결한다. 처음 한 번만 오래 걸리고 이후 밤에는 바로 끝난다.
+let ready = null, bootRooms = [], bootT = 0, bootI = 0, bootGlitch = 0;
+const bootCtx = $('#boot-cam').getContext('2d');
+function bootStatus(i, room) {
+  const total = ROOMS.length, k = i + 1;
+  $('#boot-bar').style.width = `${(k / total) * 100}%`;
+  if (room.id === 'security') { $('#boot-line').textContent = `${room.cam} ${room.name} … 등록되지 않은 장치`; bootGlitch = 1.2; snd.static(0.4, 0.12); }
+  else $('#boot-line').textContent = `${room.cam} ${room.name} … 연결됨`;
+  $('#boot-sub').textContent = `카메라 ${k} / ${total}`;
+  bootRooms.push(room); bootI = bootRooms.length - 1; bootT = 0.9;
+}
+function preloadAll() {
+  if (!ready) ready = feed.preload(ROOMS, bootStatus).catch((e) => { console.error(e); });
+  return ready;
+}
 function startNight(n) {
   nightN = n; openPanel(null);
   const cfg = NIGHTS[n - 1];
@@ -83,7 +100,29 @@ function startNight(n) {
   $('#brief-title').textContent = cfg.brief.title;
   reveal($('#brief-text'), cfg.brief.lines);
   mode = 'brief'; show('s-brief');
-  setTimeout(() => $('#btn-go').focus(), 50);
+  const go = $('#btn-go'), first = !ready, t0 = performance.now();
+  go.disabled = true; go.textContent = '카메라 연결 중…';
+  if (!first) { $('#boot-line').textContent = '카메라 연결 확인'; $('#boot-sub').textContent = '이상 없음… 아마도.'; }
+  preloadAll().then(() => {
+    // 이야기를 읽을 틈을 조금 준다
+    const wait = Math.max(0, (first ? 1200 : 400) - (performance.now() - t0));
+    setTimeout(() => {
+      if (mode !== 'brief') return;
+      $('#boot-line').textContent = '모든 카메라 연결 완료';
+      if (!first) $('#boot-sub').textContent = '';
+      go.disabled = false; go.textContent = '근무 시작'; go.focus();
+    }, wait);
+  });
+}
+function briefFrame(dt) {
+  if (!bootRooms.length) return;
+  bootGlitch = Math.max(0, bootGlitch - dt);
+  bootT -= dt;
+  if (bootT <= 0) { bootT = 1.6; bootI = (bootI + 1) % bootRooms.length; }
+  if (frameDue(dt, false)) {
+    const r = bootRooms[bootI];
+    feed.present(bootCtx, r, null, clock, { date: `20XX/${NIGHTS[nightN - 1].date}`, time: '23:58:' + String(Math.floor(clock) % 60).padStart(2, '0') }, { thumb: true, glitch: r.id === 'security' ? Math.max(0.35, bootGlitch) : bootGlitch });
+  }
 }
 $('#btn-go').addEventListener('click', begin);
 
@@ -100,6 +139,7 @@ const hooks = {
 };
 
 function begin() {
+  if ($('#btn-go').disabled) return;
   snd.init(); snd.click();
   sess = new Session(nightN, hooks, SPEED);
   resetOverlays(); dying = null; glitch = 1;
@@ -185,11 +225,59 @@ function toTitle() {
 }
 
 // ───────── 실패 / 완료
+const SEC = ROOMS.findIndex((r) => r.id === 'security');
 function startDying(reason, cam, sum) {
   resetOverlays();
   mode = 'dying'; $('#s-game').classList.add('dying');
-  dying = { t: 0, reason, cam: reason === 'figure' ? cam : 6, sum, stung: false };
-  snd.setTension(1); snd.static(1.4, 0.3);
+  dying = { t: 0, reason, cam, sum, cues: {}, dead: 0, flash: 0 };
+  snd.setTension(1); snd.static(1.4, 0.3); snd.riser(3.4);
+}
+// 게임 오버 연출: 화면 붕괴 → (그것이 보인 카메라) → 신호 끊김 → 감시실, 당신 뒤에 서 있다 → 렌즈 앞으로 → 신호 없음
+const once = (k, fn) => { if (!dying.cues[k]) { dying.cues[k] = true; fn(); } };
+function dyingFrame(dt) {
+  dying.t += dt;
+  const t = dying.t, sec = ROOMS[SEC], osd = { date: `20XX/${sess.cfg.date}`, time: hms(sess.hour) };
+  const game = $('#s-game'), flash = $('#scare-flash');
+  if (t < 1.1) {
+    // 다른 카메라들이 하나씩 꺼진다
+    const cams = [...$('#cams').children], n = Math.floor(t / 0.16);
+    cams.forEach((b, i) => { if (i < n && i !== sess.cur) b.classList.add('dead'); });
+    feed.present(feedCtx, ROOMS[sess.room], sess.anoms.get(sess.room), clock, osdFor(null), { glitch: 0.25 + t * 0.6 });
+  } else if (t < 2.3) {
+    const fig = dying.reason === 'figure';
+    const r = fig ? ROOMS[dying.cam] : ROOMS[sess.room];
+    once('b', () => snd.static(0.6, 0.25));
+    if (fig && t > 1.85 && t < 1.95) { once('sub', () => snd.cut()); feed.present(feedCtx, r, { kind: 'scare', mode: 'face' }, clock, osdFor(null), { glitch: 0.3 }); }
+    else if (Math.random() < 0.55) { // 끊기는 화면
+      const an = fig ? { kind: 'figure', target: 0, p: 1 } : { kind: 'light', target: 0 };
+      feed.present(feedCtx, r, an, clock + Math.random() * 3, osdFor(null), { glitch: 0.15 + Math.random() * 0.45 });
+    }
+  } else if (t < 2.5) {
+    once('cut', () => { snd.cut(); snd.static(0.3, 0.4); });
+    feedCtx.fillStyle = '#000'; feedCtx.fillRect(0, 0, 1280, 720);
+  } else if (t < 4.1) {
+    // 감시실: 당신은 아직 앉아 있다. 그리고 그 뒤에
+    once('sec', () => { snd.whisper(); snd.heartbeat(); });
+    const dark = Math.random() < (t > 3.4 ? 0.4 : 0.15);
+    feed.present(feedCtx, sec, { kind: 'scare', mode: 'behind', dark }, clock, osd, { glitch: dark ? 0.35 : 0.08 });
+  } else if (t < 4.75) {
+    once('jump', () => { snd.scream(); snd.sting(); game.classList.add('shake'); });
+    flash.classList.toggle('on', Math.random() < 0.7);
+    feed.present(feedCtx, sec, { kind: 'scare', mode: 'face' }, clock, osd, { glitch: 0.2 + Math.random() * 0.5 });
+  } else {
+    once('end', () => { game.classList.remove('shake'); flash.classList.remove('on'); });
+    // 신호 없음
+    feedCtx.fillStyle = '#000'; feedCtx.fillRect(0, 0, 1280, 720);
+    if (Math.floor(t * 2.5) % 2 === 0) {
+      feedCtx.font = '700 40px "Nanum Gothic Coding", monospace'; feedCtx.textAlign = 'center'; feedCtx.textBaseline = 'middle';
+      feedCtx.fillStyle = '#cfd6c8'; feedCtx.fillText('신호 없음  NO SIGNAL', 640, 340);
+      feedCtx.font = '700 22px "Nanum Gothic Coding", monospace'; feedCtx.fillStyle = '#b8402e'; feedCtx.fillText(`${sec.cam}  ${sec.name}`, 640, 392);
+    }
+    if (t > 6.4) {
+      const [title, line] = FAIL_TEXT[dying.reason]; const sum = dying.sum, n = sum.n; dying = null;
+      showResult({ head: `근무 일지 · ${NIGHTS[n - 1].date} · ${hm(sess.hour)} 기록 중단`, title, lines: [line], sum, next: () => startNight(n), nextLabel: '다시 근무' });
+    }
+  }
 }
 function showResult({ head, title, lines, sum, next, nextLabel }) {
   resetOverlays(); mode = 'result'; snd.setTension(0); show('s-result');
@@ -225,24 +313,12 @@ function gameFrame(dt) {
   if (flickT > 0) { flickT -= dt; feed.dim = 0.25; if (flickT <= 0) { document.body.classList.remove('flick'); feed.dim = 0; } }
   if (scan && mode !== 'dying') { scan.t -= dt; if (scan.t <= 0) resolveScan(); }
 
-  if (dying) {
-    dying.t += dt;
-    const t = dying.t;
-    if (t < 1.4) feed.present(feedCtx, ROOMS[sess.room], sess.anoms.get(sess.room), clock, osdFor(null), { glitch: 0.4 + t * 0.4 });
-    else if (t < 2.7) {
-      if (!dying.stung) { dying.stung = true; snd.sting(); }
-      const r = ROOMS[dying.cam];
-      feed.present(feedCtx, r, { kind: 'figure', target: 0, p: 1 }, clock, osdFor(null), { glitch: Math.random() < 0.3 ? 0.6 : 0.1 });
-    } else { feedCtx.fillStyle = '#000'; feedCtx.fillRect(0, 0, 1280, 720); }
-    if (t > 3.8) {
-      const [title, line] = FAIL_TEXT[dying.reason]; const sum = dying.sum, n = sum.n; dying = null;
-      showResult({ head: `근무 일지 · ${NIGHTS[n - 1].date} · ${hm(sess.hour)} 기록 중단`, title, lines: [line], sum, next: () => startNight(n), nextLabel: '다시 근무' });
-    }
-    return;
-  }
+  if (dying) { dyingFrame(dt); return; }
 
   const ri = sess.room;
   const an = sess.anoms.get(ri);
+  // 지켜보고 있는 인물이 한 걸음 다가올 때마다 발소리
+  if (an && an.kind === 'figure') { const st = Math.round(an.p * 20); if (an._s != null && st > an._s) snd.step(); an._s = st; }
   if (frameDue(dt, glitch > 0.6)) feed.present(feedCtx, ROOMS[ri], an, clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch });
   thumbT -= dt;
   if (thumbT <= 0 && thumbs.length) {
@@ -272,7 +348,8 @@ function frame(now) {
   snd.tick(dt);
   try {
     if (mode === 'title') titleFrame(dt);
-    else if (sess && mode !== 'pause' && mode !== 'brief') gameFrame(dt);
+    else if (mode === 'brief') briefFrame(dt);
+    else if (sess && mode !== 'pause') gameFrame(dt);
   } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
