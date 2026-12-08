@@ -8,12 +8,20 @@ export class Sound {
     if (!AC) return;
     try { this.ac = new AC(); } catch (e) { return; }
     const ac = this.ac, len = ac.sampleRate * 2;
-    this.master = ac.createGain(); this.master.gain.value = this.vol; this.master.connect(ac.destination);
+    this.master = ac.createGain(); this.master.gain.value = this.vol;
+    // 리미터: 비명과 효과음이 겹쳐도 찢어지지 않게
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.2;
+    this.master.connect(lim).connect(ac.destination);
     this.nb = ac.createBuffer(1, len, ac.sampleRate);
     const d = this.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.bb = ac.createBuffer(1, len, ac.sampleRate);
     const b = this.bb.getChannelData(0); let last = 0;
     for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
+    // 작은 방 잔향(합성 임펄스): 노크·발소리·비명이 공간에서 울리게
+    const rl = Math.floor(ac.sampleRate * 1.8), ir = ac.createBuffer(2, rl, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); for (let i = 0; i < rl; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.2); }
+    this.rev = ac.createConvolver(); this.rev.buffer = ir;
+    const rg = ac.createGain(); rg.gain.value = 0.5; this.rev.connect(rg).connect(this.master);
     this.ambient();
   }
 
@@ -39,62 +47,118 @@ export class Sound {
     if (this.hb <= 0) { this.heartbeat(); this.hb = 1.3 - this.tension * 0.6; }
   }
 
-  out(node, t, a, peak, dec) {
+  // ───────── 기본 도구
+  // 소리(node)에 엔벨로프를 걸어 출력한다. rev: 잔향으로 보내는 양
+  out(node, t, a, peak, dec, rev = 0) {
     const g = this.ac.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
     node.connect(g).connect(this.master);
+    if (rev) { const r = this.ac.createGain(); r.gain.value = rev; g.connect(r).connect(this.rev); }
   }
-  noise(dur, { type = 'bandpass', f = 1800, q = 0.7, peak = 0.3, a = 0.005, at = 0, f2 } = {}) {
+  noise(dur, { type = 'bandpass', f = 1800, q = 0.7, peak = 0.3, a = 0.005, at = 0, f2, rev = 0 } = {}) {
     if (!this.ac) return;
     const ac = this.ac, t = ac.currentTime + at, s = ac.createBufferSource(); s.buffer = this.nb;
     const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
     if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + a + dur);
-    s.connect(fl); this.out(fl, t, a, peak, dur); s.start(t, Math.random()); s.stop(t + a + dur + 0.05);
+    s.connect(fl); this.out(fl, t, a, peak, dur, rev); s.start(t, Math.random()); s.stop(t + a + dur + 0.05);
   }
-  tone(f, dur, { type = 'sine', peak = 0.2, a = 0.005, at = 0, slide } = {}) {
+  // lp: 저역 통과(작은 스피커·벽 너머 느낌), slide: 끝 주파수
+  tone(f, dur, { type = 'sine', peak = 0.2, a = 0.005, at = 0, slide, lp, rev = 0, detune = 0 } = {}) {
     if (!this.ac) return;
-    const ac = this.ac, t = ac.currentTime + at, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+    const ac = this.ac, t = ac.currentTime + at, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune;
     if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + a + dur);
-    this.out(o, t, a, peak, dur); o.start(t); o.stop(t + a + dur + 0.05);
+    let n = o;
+    if (lp) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; fl.Q.value = 0.5; o.connect(fl); n = fl; }
+    this.out(n, t, a, peak, dur, rev); o.start(t); o.stop(t + a + dur + 0.05);
   }
 
-  click() { this.tone(1900, 0.025, { type: 'square', peak: 0.04 }); this.noise(0.12, { f: 3200, peak: 0.1 }); }
-  static(d = 0.35, peak = 0.2) { this.noise(d, { f: 2600, q: 0.3, peak }); }
-  ping() { this.tone(880, 0.22, { peak: 0.06 }); this.tone(1320, 0.3, { peak: 0.05, at: 0.09 }); }
-  ok() { this.tone(520, 0.15, { peak: 0.06 }); this.tone(780, 0.25, { peak: 0.05, at: 0.1 }); }
-  bad() { this.tone(110, 0.32, { type: 'square', peak: 0.05 }); this.tone(104, 0.32, { type: 'square', peak: 0.04 }); }
+  // ───────── 인터페이스: 삐 소리 대신 기계식 딸깍임·무전 잡음
+  click() { this.noise(0.018, { type: 'highpass', f: 2500, q: 0.7, peak: 0.07 }); this.noise(0.03, { f: 1400, q: 4, peak: 0.05 }); }
+  static(d = 0.35, peak = 0.2) { this.noise(d, { f: 3000, q: 0.5, peak: peak * 0.7 }); this.noise(d * 0.6, { type: 'highpass', f: 6000, peak: peak * 0.25 }); }
+  // 메시지 수신: 짧은 무전 잡음(스켈치) + 작은 스피커로 나오는 낮은 신호음 하나
+  ping() {
+    this.noise(0.06, { f: 1900, q: 1.4, peak: 0.07 });
+    this.tone(760, 0.12, { type: 'triangle', peak: 0.035, at: 0.06, lp: 1600, a: 0.01 });
+  }
+  // 바른 보고: 도장 찍듯 둔탁한 확인음
+  ok() { this.noise(0.05, { type: 'lowpass', f: 700, q: 1, peak: 0.28 }); this.tone(240, 0.12, { type: 'triangle', peak: 0.05, lp: 900, slide: 210 }); }
+  // 오보: 낮게 '부-' 하는 오류음 두 번
+  bad() { for (const at of [0, 0.24]) this.tone(150, 0.16, { type: 'square', peak: 0.045, lp: 600, at, a: 0.01 }); }
   heartbeat() { this.tone(58, 0.16, { peak: 0.35, slide: 40 }); this.tone(52, 0.2, { peak: 0.25, at: 0.22, slide: 36 }); }
-  knock() { for (let i = 0; i < 3; i++) { this.noise(0.16, { type: 'lowpass', f: 200, q: 3, peak: 0.9, at: 1 + i * 0.34 }); this.tone(72, 0.14, { peak: 0.3, at: 1 + i * 0.34 }); } }
-  steps() { for (let i = 0; i < 8; i++) this.noise(0.1, { type: 'lowpass', f: 260, q: 1.5, peak: 0.25 + i * 0.05, at: i * 0.62 + Math.random() * 0.08 }); }
-  ring() { for (let r = 0; r < 3; r++) for (let k = 0; k < 2; k++) { this.tone(440, 0.4, { peak: 0.04, at: r * 2.2 + k * 0.5, a: 0.01 }); this.tone(480, 0.4, { peak: 0.04, at: r * 2.2 + k * 0.5, a: 0.01 }); } }
-  whisper() { for (let i = 0; i < 5; i++) this.noise(0.35, { f: 2400 + Math.random() * 1600, q: 6, peak: 0.12, at: i * 0.3, f2: 1200 }); }
+
+  // ───────── 건물 소리
+  // 문 두드리는 소리: 나무판 울림 + 낮은 쿵, 간격은 사람 손처럼 조금씩 다르게
+  knock() {
+    let at = 1;
+    for (let i = 0; i < 3; i++) {
+      this.noise(0.07, { f: 280, q: 2.5, peak: 0.7, at, rev: 0.35 }); this.tone(105, 0.09, { peak: 0.3, at, slide: 70, rev: 0.3 });
+      at += 0.28 + Math.random() * 0.08;
+    }
+  }
+  // 복도 발소리: 뒤꿈치 쿵 + 바닥 긁힘, 점점 가까워진다
+  footstep(at, peak, rev = 0.4) {
+    this.noise(0.08, { type: 'lowpass', f: 380, q: 1, peak, at, rev });
+    this.noise(0.05, { f: 2400, q: 1, peak: peak * 0.18, at: at + 0.03, rev });
+  }
+  steps() { for (let i = 0; i < 8; i++) this.footstep(i * 0.6 + Math.random() * 0.07, 0.12 + i * 0.035); }
+  ring() { for (let r = 0; r < 3; r++) for (let k = 0; k < 2; k++) for (const f of [440, 480]) this.tone(f, 0.4, { peak: 0.035, at: r * 2.2 + k * 0.5, a: 0.01, lp: 2200, rev: 0.25 }); }
+  whisper() { for (let i = 0; i < 5; i++) this.noise(0.35, { f: 2400 + Math.random() * 1600, q: 6, peak: 0.1, at: i * 0.3, f2: 1200, rev: 0.4 }); }
+  // 공포 효과음: 폭발음 대신 날카롭게 긁는 현악 화음
   sting() {
-    this.noise(1.6, { type: 'lowpass', f: 6000, q: 0.5, peak: 0.6, f2: 200 });
-    for (const f of [61, 64.7, 92, 131]) this.tone(f, 2.4, { type: 'sawtooth', peak: 0.12, a: 0.02 });
+    for (const [f, d] of [[233, 0], [247, 8], [262, -6], [349, 4], [370, -10], [494, 6]]) this.tone(f, 1.9, { type: 'sawtooth', peak: 0.035, a: 0.015, lp: 2600, detune: d, rev: 0.3 });
+    this.tone(46, 1.6, { peak: 0.22, a: 0.02, slide: 38 });
   }
-  // 지켜보는 화면 속 인물이 한 걸음 다가올 때: 둔탁한 발소리 하나
-  step() { this.noise(0.12, { type: 'lowpass', f: 180, q: 1.8, peak: 0.32 }); this.tone(64, 0.1, { peak: 0.12 }); }
-  // 게임 오버: 점점 차오르는 저음 + 고음 긁힘
-  riser(d = 2) {
-    for (const f of [41, 43.5, 58]) this.tone(f, d, { type: 'sawtooth', peak: 0.1, a: d * 0.9, slide: f * 1.5 });
-    this.noise(d, { f: 400, q: 4, peak: 0.12, a: d * 0.9, f2: 3200 });
-  }
-  // 점프 스케어: 찢어지는 비명 같은 소음 + 몸을 울리는 저음
-  scream() {
-    this.noise(1.3, { f: 2600, q: 3, peak: 0.85, a: 0.008, f2: 900 });
-    this.noise(1.0, { f: 5200, q: 6, peak: 0.45, a: 0.008, f2: 1800 });
-    this.noise(1.6, { type: 'lowpass', f: 900, q: 0.7, peak: 0.9, a: 0.005, f2: 80 });
-    for (const f of [740, 783, 1046, 1108]) this.tone(f, 0.9, { type: 'sawtooth', peak: 0.07, a: 0.01, slide: f * 0.55 });
-    for (const f of [36, 38]) this.tone(f, 1.8, { type: 'square', peak: 0.25, a: 0.01, slide: 28 });
-  }
-  cut() { this.noise(0.05, { f: 3000, q: 0.4, peak: 0.5 }); }
   cue(kind) {
     const at = 0.2 + Math.random() * 0.6;
-    if (kind === 'figure') for (let i = 0; i < 4; i++) this.noise(0.09, { type: 'lowpass', f: 220, q: 1.5, peak: 0.12, at: at + i * 0.7 });
-    else if (kind === 'light') { for (let i = 0; i < 3; i++) this.tone(120, 0.06, { type: 'sawtooth', peak: 0.05, at: at + i * 0.13 }); }
-    else if (kind === 'camera') this.noise(0.25, { f: 4200, q: 2, peak: 0.08, at });
-    else if (kind === 'moved') { this.tone(190, 0.9, { type: 'triangle', peak: 0.035, at, a: 0.2, slide: 140 }); this.noise(0.6, { f: 900, q: 8, peak: 0.05, at, f2: 600 }); }
-    else { this.noise(0.2, { type: 'lowpass', f: 300, q: 2, peak: 0.25, at }); this.tone(90, 0.15, { peak: 0.1, at }); }
+    if (kind === 'figure') for (let i = 0; i < 4; i++) this.footstep(at + i * 0.7, 0.07, 0.6);
+    else if (kind === 'light') { for (let i = 0; i < 3; i++) this.tone(120, 0.06, { type: 'sawtooth', peak: 0.04, at: at + i * 0.13, lp: 700 }); }
+    else if (kind === 'camera') this.noise(0.25, { f: 4200, q: 2, peak: 0.06, at });
+    else if (kind === 'moved') { // 문 경첩 삐걱임
+      const ac = this.ac; if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(62, t); o.frequency.linearRampToValueAtTime(78, t + 0.4); o.frequency.linearRampToValueAtTime(55, t + 0.9);
+      const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 1100; fl.Q.value = 9; o.connect(fl);
+      this.out(fl, t, 0.15, 0.06, 0.8, 0.4); o.start(t); o.stop(t + 1.1);
+    } else { this.noise(0.12, { type: 'lowpass', f: 260, q: 1, peak: 0.12, at, rev: 0.5 }); this.noise(0.08, { type: 'lowpass', f: 300, q: 1, peak: 0.06, at: at + 0.17, rev: 0.5 }); }
+  }
+  // 지켜보는 화면 속 인물이 한 걸음 다가올 때
+  step() { this.footstep(0, 0.3, 0.25); }
+  // 게임 오버: 낮은 드론이 점점 밝아지며 차오른다
+  riser(d = 2) {
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime;
+    const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = 2; fl.frequency.setValueAtTime(180, t); fl.frequency.exponentialRampToValueAtTime(2400, t + d);
+    for (const [f, dt] of [[41, 0], [41, 12], [61.7, -8]]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(fl); o.start(t); o.stop(t + d + 0.2); }
+    this.out(fl, t, d * 0.9, 0.16, 0.25);
+    this.noise(d, { f: 500, q: 3, peak: 0.06, a: d * 0.9, f2: 3500 });
+  }
+  cut() { this.noise(0.05, { f: 3000, q: 0.4, peak: 0.45 }); }
+
+  // ───────── 비명: 성대(톱니파) → 목소리 공명(포먼트) → 찢어지는 왜곡 → 방 잔향
+  scream(at = 0, dur = 1.7) {
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime + at;
+    if (!this.dist) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 3.2); } this.dist = c; }
+    const ws = ac.createWaveShaper(); ws.curve = this.dist; ws.oversample = '2x';
+    const bus = ac.createGain(); bus.gain.value = 0.35;
+    for (const [f, q, g] of [[950, 7, 1], [1500, 9, 0.75], [2900, 10, 0.45], [3900, 12, 0.2]]) {
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(f, t); bp.frequency.linearRampToValueAtTime(f * 0.9, t + dur); bp.Q.value = q;
+      const gg = ac.createGain(); gg.gain.value = g * 2.2; bus.connect(bp).connect(gg).connect(ws);
+    }
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300; ws.connect(hp);
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.75, t + 0.05); env.gain.setValueAtTime(0.75, t + dur * 0.55); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    hp.connect(env).connect(this.master);
+    const r = ac.createGain(); r.gain.value = 0.35; env.connect(r).connect(this.rev);
+    // 음높이: 확 치솟았다가 떨리며 천천히 무너진다
+    const lfo = ac.createOscillator(); lfo.frequency.value = 7.5; const lg = ac.createGain(); lg.gain.value = 38; lfo.connect(lg);
+    const jit = ac.createOscillator(); jit.type = 'square'; jit.frequency.value = 31; const jg = ac.createGain(); jg.gain.value = 14; jit.connect(jg);
+    for (const d of [0, 14, -11]) {
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.detune.value = d;
+      o.frequency.setValueAtTime(480, t); o.frequency.exponentialRampToValueAtTime(1180, t + 0.11);
+      o.frequency.linearRampToValueAtTime(1050, t + dur * 0.5); o.frequency.exponentialRampToValueAtTime(620, t + dur);
+      lg.connect(o.frequency); jg.connect(o.frequency); o.connect(bus); o.start(t); o.stop(t + dur + 0.05);
+    }
+    lfo.start(t); jit.start(t); lfo.stop(t + dur + 0.05); jit.stop(t + dur + 0.05);
+    // 거친 숨소리
+    const s = ac.createBufferSource(); s.buffer = this.nb; const ng = ac.createGain(); ng.gain.value = 0.5; s.connect(ng).connect(bus); s.start(t, Math.random()); s.stop(t + dur);
   }
   play(id) { if (typeof this[id] === 'function') this[id](); }
 }
