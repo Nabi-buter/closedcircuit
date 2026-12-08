@@ -14,12 +14,14 @@ const H = (h, m = 0) => h + m / 60;
 
 // duration: 실제 초(00:00~06:00), spawn: 다음 이상 현상까지 [최소,최대]초
 // maxActive: 동시에 방치된 이상 현상이 이 수에 닿으면 실패
+// integrity: 신호 무결성(%/초). drain 평소 감소, per 이상 현상 하나당 추가 감소, restore 바른 보고 시 회복, wrong 오보 시 감소
 // figureLimit: 인물이 카메라 앞까지 다가오는 데 걸리는 초(0이면 다가오지 않음)
 // watchMul: 그 카메라를 지켜보고 있을 때 다가오는 속도 배율(기본 2.4)
 export const NIGHTS = [
   {
     n: 1, name: '첫째 밤', date: '11/14', duration: 300, grace: 24, spawn: [21, 32],
-    maxActive: 5, figureLimit: 0,
+    maxActive: 6, figureLimit: 0,
+    integrity: { drain: 0.06, per: 0.3, restore: 11, wrong: 10 },
     kinds: { missing: 3, moved: 3, extra: 2, light: 1 },
     cams: [0, 1, 2, 3, 4, 5],
     brief: {
@@ -29,7 +31,8 @@ export const NIGHTS = [
         '근무 시간은 00:00부터 06:00까지입니다.',
         '모든 카메라를 돌아가며 확인하고, 평소와 다른 점이 보이면 즉시 보고하십시오.',
         '사라진 물건, 옮겨진 물건, 없던 물건, 꺼진 조명. 사소해 보여도 보고하십시오.',
-        '보고되지 않은 이상이 쌓이면 감시 체계를 유지할 수 없습니다.',
+        '신호 무결성은 시간이 지나면 조금씩 떨어지고, 이상 현상을 방치하면 더 빨리 떨어집니다. 바르게 보고하면 회복됩니다.',
+        '잘못된 보고는 신호 무결성을 깎습니다. 확실할 때만 보고하십시오.',
         '근무 시작 직후, 각 카메라의 평소 모습을 기억해 두십시오.',
       ],
     },
@@ -44,7 +47,8 @@ export const NIGHTS = [
   },
   {
     n: 2, name: '둘째 밤', date: '11/15', duration: 330, grace: 16, spawn: [15, 25],
-    maxActive: 5, figureLimit: 70,
+    maxActive: 6, figureLimit: 70,
+    integrity: { drain: 0.07, per: 0.32, restore: 10, wrong: 10 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 2, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
     brief: {
@@ -71,7 +75,8 @@ export const NIGHTS = [
   },
   {
     n: 3, name: '마지막 밤', date: '11/16', duration: 360, grace: 14, spawn: [14, 23],
-    maxActive: 5, figureLimit: 66,
+    maxActive: 6, figureLimit: 66,
+    integrity: { drain: 0.08, per: 0.34, restore: 10, wrong: 12 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 3, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
     brief: {
@@ -110,5 +115,6 @@ export const ENDING = [
 
 export const FAIL_TEXT = {
   overload: ['감시 체계 붕괴', '방치된 이상 현상이 너무 많았다. 화면이 하나씩 꺼졌고, 마지막으로 남은 화면은 감시실이었다. 의자에 앉은 당신의 뒤에, 누군가 서 있었다.'],
+  integrity: ['신호 소실', '신호 무결성이 바닥났다. 화면이 하나씩 꺼졌고, 마지막으로 남은 화면은 감시실이었다. 의자에 앉은 당신의 뒤에, 누군가 서 있었다.'],
   figure: ['근무자 응답 없음', '그것은 카메라 바로 앞까지 와 있었다. 마지막으로 녹화된 것은 감시실 화면이었다. 의자에 앉은 당신, 그리고 바로 뒤에 선 그것.'],
 };

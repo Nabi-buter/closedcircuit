@@ -205,10 +205,10 @@ function resolveScan() {
   $('#scan').hidden = true; $('#btn-report').disabled = false;
   const room = ROOMS[cam];
   if (sess.report(cam, kind)) {
-    toast(`${room.cam} 이상 현상 처리됨`, 'good'); snd.ok(); snd.static(0.3, 0.12);
+    toast(`${room.cam} 이상 현상 처리됨 · 신호 +${sess.I.restore}%`, 'good'); snd.ok(); snd.static(0.3, 0.12);
     if (cam === sess.room) glitch = 1;
   } else {
-    toast(`${room.cam}에서 보고된 이상을 찾지 못했습니다`, 'bad'); snd.bad();
+    toast(`${room.cam}에서 보고된 이상을 찾지 못했습니다 · 신호 -${sess.I.wrong}%`, 'bad'); snd.bad(); glitch = Math.max(glitch, 0.5);
   }
 }
 
@@ -329,10 +329,10 @@ function gameFrame(dt) {
   $('#clock').textContent = hm(sess.hour);
   meterT -= dt;
   if (meterT <= 0) {
-    meterT = 1;
-    const n = sess.anoms.size, v = Math.max(4, Math.round(100 - n * 18 - Math.random() * 3));
+    meterT = 0.25;
+    const v = Math.max(0, Math.ceil(sess.integrity));
     $('#integrity').textContent = `${v}%`; $('#integrity-bar').style.width = `${v}%`;
-    $('#integrity').parentElement.parentElement.classList.toggle('warn', n >= sess.cfg.maxActive - 2);
+    $('#integrity').parentElement.parentElement.classList.toggle('warn', v <= 35);
   }
   snd.setTension(sess.tension);
 }

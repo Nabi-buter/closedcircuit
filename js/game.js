@@ -13,11 +13,14 @@ export class Session {
     this.next = this.cfg.grace;
     this.events = this.cfg.events.map((e) => ({ ...e }));
     this.stats = { found: 0, wrong: 0, spawned: 0 };
+    this.integrity = 100; // 신호 무결성(%)
     this.done = false;
   }
   get hour() { return Math.min(6, (this.t / this.cfg.duration) * 6); }
   get room() { return this.cams[this.cur]; }
-  get tension() { return Math.min(1, this.anoms.size / (this.cfg.maxActive - 1)); }
+  get I() { return { drain: 0.06, per: 0.3, restore: 11, wrong: 10, ...this.cfg.integrity }; }
+  // 긴장도(심장 박동 등)는 무결성으로만 판단한다: 이상 현상이 생긴 순간을 소리로 들키지 않게
+  get tension() { return Math.max(0, Math.min(1, (75 - this.integrity) / 60)); }
 
   update(dt) {
     if (this.done) return;
@@ -37,6 +40,10 @@ export class Session {
       if (lim) an.p = Math.min(1, an.p + (dt * this.speed / lim) * (an.cam === this.room ? this.cfg.watchMul ?? 2.4 : 1));
       if (lim && an.p >= 1) return this.fail('figure', an.cam);
     }
+    // 신호 무결성: 평소에도 조금씩, 방치된 이상 현상 수에 비례해 더 빨리 떨어진다
+    const I = this.I;
+    this.integrity = Math.max(0, this.integrity - dt * this.speed * (I.drain + I.per * this.anoms.size));
+    if (this.integrity <= 0) return this.fail('integrity', this.room);
     if (this.anoms.size >= this.cfg.maxActive) return this.fail('overload', this.room);
     if (this.t >= this.cfg.duration) { this.done = true; this.hooks.win(this.summary()); }
   }
@@ -88,8 +95,8 @@ export class Session {
 
   report(cam, kind) {
     const an = this.anoms.get(cam);
-    if (an && an.kind === kind) { this.anoms.delete(cam); this.stats.found++; return true; }
-    this.stats.wrong++; return false;
+    if (an && an.kind === kind) { this.anoms.delete(cam); this.stats.found++; this.integrity = Math.min(100, this.integrity + this.I.restore); return true; }
+    this.stats.wrong++; this.integrity = Math.max(0, this.integrity - this.I.wrong); return false;
   }
 
   fail(reason, cam) { this.done = true; this.hooks.fail(reason, cam, this.summary()); }
