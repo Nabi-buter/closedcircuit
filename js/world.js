@@ -1,0 +1,64 @@
+// 3D 장면을 굽는 렌더러. 방마다 장면을 한 번 만들고, 이상 현상에 따라 보이기/위치만 바꿔 다시 찍는다.
+import { T, Rig, figure } from './kit.js';
+
+export const W = 640, H = 360;
+let renderer = null, env = null;
+const built = new Map();
+
+function init() {
+  renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
+  const pm = new T.PMREMGenerator(renderer);
+  env = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; pm.dispose();
+}
+
+function build(room) {
+  const scene = new T.Scene(); scene.background = new T.Color(0x000000); scene.environment = env;
+  const R = new Rig(scene), root = new T.Group(); scene.add(root);
+  if (room.fog) scene.fog = new T.FogExp2(0x030403, room.fog);
+  room.build(root, R);
+  const objs = new Map(), extras = new Map();
+  for (const o of room.objects) {
+    const a = o.make(root, R, false), b = o.alt ? o.make(root, R, true) : null;
+    if (b) b.visible = false;
+    objs.set(o.id, [a, b]);
+  }
+  for (const e of room.extras) { const g = e.make(root, R); g.visible = false; extras.set(e.id, g); }
+  const figs = room.figures.map((f) => [figure(root, { tilt: f.tilt, h: f.h }), figure(root, { tilt: f.tilt, h: f.h, eyes: true, arm: f.arm })]);
+  figs.flat().forEach((g) => (g.visible = false));
+  root.traverse((m) => { if (m.isMesh && !m.userData.noShadow) { m.castShadow = true; m.receiveShadow = true; } });
+  const v = room.view, cam = new T.PerspectiveCamera(v.fov ?? 60, W / H, 0.05, 90);
+  cam.position.set(...v.pos); cam.lookAt(new T.Vector3(...v.look));
+  return { scene, R, objs, extras, figs, cam };
+}
+
+// 굽기: 장면을 찍어 2D 캔버스(c)에 옮긴다
+export function renderRoom(room, an, dark, c) {
+  if (!renderer) init();
+  let b = built.get(room.id);
+  if (!b) { b = build(room); built.set(room.id, b); }
+  for (const [id, [a, alt]] of b.objs) {
+    const miss = !!(an && an.kind === 'missing' && an.target === id), mv = !!(an && an.kind === 'moved' && an.target === id);
+    a.visible = !miss && !(mv && alt); if (alt) alt.visible = mv;
+  }
+  for (const [id, g] of b.extras) g.visible = !!(an && an.kind === 'extra' && an.target === id);
+  b.figs.flat().forEach((g) => (g.visible = false));
+  if (an && an.kind === 'figure' && b.figs[an.target]) {
+    const f = room.figures[an.target], p = Math.round((an.p || 0) * 20) / 20, k = p * p;
+    const g = b.figs[an.target][p > 0.45 ? 1 : 0];
+    const x = f.from[0] + (f.to[0] - f.from[0]) * k, z = f.from[1] + (f.to[1] - f.from[1]) * k;
+    g.position.set(x, room.ground ? room.ground(x, z) : 0, z);
+    g.rotation.y = Math.atan2(b.cam.position.x - x, b.cam.position.z - z) + (f.turn ?? 0) * (1 - k);
+    g.visible = true;
+  }
+  b.R.set(!dark);
+  b.scene.environmentIntensity = (room.env ?? 0.12) * (dark ? 0.12 : 1);
+  renderer.toneMappingExposure = room.exposure ?? 1;
+  renderer.render(b.scene, b.cam);
+  c.drawImage(renderer.domElement, 0, 0, W, H);
+}
+
+// 처음 화면을 띄우기 전에 셰이더와 장면을 미리 준비(첫 전환 끊김 방지)
+export function warm(rooms, c) { for (const r of rooms) renderRoom(r, null, false, c); }

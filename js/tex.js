@@ -84,6 +84,19 @@ const GEN = {
       return 136 + dot + stain + (hi[i] - 0.5) * 14;
     });
   },
+  wood() {
+    const n = 256, r = rand(21), lo = fbm(n, 2, 3, r), hi = vnoise(n, 64, r);
+    return paint(n, (x, y, i) => { const g = Math.sin((y / n) * 6.28 * 9 + lo[i] * 9) * 0.5 + 0.5; return 120 + g * 26 + (hi[i] - 0.5) * 20 + (r() - 0.5) * 8; });
+  },
+  metal() {
+    const n = 256, r = rand(23), lo = fbm(n, 3, 4, r), st = fbm(n, 5, 3, r);
+    const row = Array.from({ length: n }, () => (r() - 0.5) * 18);
+    return paint(n, (x, y, i) => 132 + row[y] + (lo[i] - 0.5) * 40 - (st[i] > 0.66 ? (st[i] - 0.66) * 260 : 0));
+  },
+  fabric() {
+    const n = 128, r = rand(29), lo = fbm(n, 3, 3, r);
+    return paint(n, (x, y, i) => 128 + ((x + y) % 4 < 2 ? 10 : -10) * ((x - y + n) % 4 < 2 ? 1 : -1) + (lo[i] - 0.5) * 40 + (r() - 0.5) * 16);
+  },
   // 렌즈 얼룩과 노출 불균일: 화면 전체에 얇게
   grime() {
     const n = 256, r = rand(17), lo = fbm(n, 2, 4, r), sp = fbm(n, 16, 2, r);

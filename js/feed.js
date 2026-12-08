@@ -1,7 +1,7 @@
 // CCTV 영상 렌더러.
-// 1) 굽기(bake): 장면+조명+색보정+흐림을 한 장으로 만들어 캐시(정적 장면이므로 매 프레임 다시 그릴 필요가 없다)
+// 1) 굽기(bake): 3D 장면을 찍고 색보정+흐림까지 한 장으로 만들어 캐시(정적 장면이므로 매 프레임 다시 찍을 필요가 없다)
 // 2) 출력(present): 광각 왜곡 → 반전/찢김 → 노이즈 → 롤링 바 → 비네팅 → OSD
-import { W, H, figure } from './draw.js';
+import { W, H, renderRoom } from './world.js';
 import { tex } from './tex.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -41,51 +41,7 @@ export class Feed {
 
   bake(room, an, dark) {
     const cv = mk(W, H), c = cv.getContext('2d');
-    room.base(c);
-    if (!dark) { // 반들반들한 바닥에 비친 조명: 물체보다 먼저(물체를 뚫고 비치지 않게)
-      c.globalCompositeOperation = 'screen';
-      for (const g of room.gloss || []) {
-        c.save(); c.translate(g.x, g.y); c.scale(1, g.h / g.w);
-        const gr = c.createRadialGradient(0, 0, 0, 0, 0, g.w); gr.addColorStop(0, `rgba(235,240,225,${(g.a ?? 0.22) * 1.5})`); gr.addColorStop(1, 'rgba(235,240,225,0)');
-        c.fillStyle = gr; c.fillRect(-g.w, -g.w, g.w * 2, g.w * 2); c.restore();
-      }
-      c.globalCompositeOperation = 'source-over';
-    }
-    const items = [];
-    for (const o of room.objects) {
-      if (an && an.kind === 'missing' && an.target === o.id) continue;
-      const alt = !!(an && an.kind === 'moved' && an.target === o.id);
-      items.push([alt && o.az != null ? o.az : o.z, () => o.draw(c, alt)]);
-    }
-    for (const e of room.extras) if (an && an.kind === 'extra' && an.target === e.id) items.push([e.z, () => e.draw(c)]);
-    if (an && an.kind === 'figure') {
-      const f = room.figures[an.target], p = Math.round((an.p || 0) * 20) / 20, k = p * p;
-      const y = f.y + (f.ny - f.y) * k;
-      items.push([y, () => figure(c, f.x + (f.nx - f.x) * k, y, f.s + (f.ns - f.s) * k, { t: 0, eyes: p > 0.45, tilt: f.tilt })]);
-    }
-    items.sort((a, b) => a[0] - b[0]).forEach((i) => i[1]());
-
-    // 조명: 어둠 레이어에 빛 웅덩이를 뚫는다
-    const d = this.d;
-    d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H);
-    d.fillStyle = `rgba(3,5,4,${dark ? 0.93 : room.dark})`; d.fillRect(0, 0, W, H);
-    if (!dark) {
-      d.globalCompositeOperation = 'destination-out';
-      for (const L of room.lights) {
-        const g = d.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
-        g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.5, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        d.fillStyle = g; d.fillRect(0, 0, W, H);
-      }
-    }
-    c.drawImage(this.dk, 0, 0);
-    if (!dark) {
-      c.globalCompositeOperation = 'screen';
-      for (const L of room.lamps || []) { // 광원 번짐
-        const gr = c.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
-        gr.addColorStop(0, L.col || 'rgba(255,255,240,.55)'); gr.addColorStop(1, 'rgba(255,255,240,0)');
-        c.fillStyle = gr; c.fillRect(L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
-      }
-    }
+    renderRoom(room, an, dark, c);
     // 렌즈 얼룩 / 노출 불균일
     c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.45; c.drawImage(tex('grime'), 0, 0, W, H); c.globalAlpha = 1;
     // 저채도 + 녹회색 톤, 살짝 대비

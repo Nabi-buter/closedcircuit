@@ -34,9 +34,12 @@ python3 -m http.server 8000
 index.html        화면 마크업(타이틀/브리핑/근무/결과)
 css/style.css     UI 스타일
 js/config.js      밤별 난이도·스크립트 이벤트·텍스트  ← 콘텐츠 추가는 대부분 여기서
-js/rooms.js       카메라 7대의 장면과 이상 현상 후보(물체/추가물/인물 위치)
-js/draw.js        원근 도우미와 공용 소품(인물, 마네킹, 상자, 인형 …)
-js/feed.js        CCTV 렌더러: 조명 레이어, 색보정, 노이즈, 왜곡, OSD
+js/rooms.js       카메라 7대의 3D 장면(실제 치수, 미터)과 이상 현상 후보(물체/추가물/인물 경로)
+js/kit.js         3D 도구: 재질, 조명, 문, 인물, 공용 소품(의자, 책상, 자동차, 마네킹, 인형 …)
+js/world.js       three.js로 장면을 찍는 렌더러(방마다 한 번 만들고 상태만 바꿔 재촬영)
+js/tex.js         절차적 질감(회벽, 콘크리트, 타일, 카펫, 나무 …)
+js/feed.js        CCTV 후처리: 색보정, 노이즈, 광각 왜곡, OSD
+js/vendor/three.js three.js r187 (MIT) 중 쓰는 부분만 묶은 빌드
 js/game.js        Session: 시간 진행, 이벤트, 이상 현상 생성/판정, 승패
 js/audio.js       절차적 사운드(환경음, 60Hz 험, 긴장 드론, 심장 박동, 노크, 발소리 …)
 js/save.js        로컬 저장(해금한 밤, 최고 점수, 설정)
