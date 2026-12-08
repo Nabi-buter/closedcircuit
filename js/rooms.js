@@ -81,12 +81,17 @@ const lobby = {
     R.glow(root, -2.83, 1.17, -3.1, 0.3, 0xffd9a0, 0.4);
     // 엘리베이터(오른쪽 벽)
     const el = grp(root, 4.5, 0, -7.3, -PI / 2);
-    slab(el, MAT.steel, -0.75, 0, 0, 0.75, 2.35, 0.06);
     slab(el, M('elevin', { color: 0x1a1b1b, rough: 0.5 }), -0.6, 0, 0.06, 0.6, 2.2, 0.065);
-    for (const k of [-1, 1]) slab(el, M('elevdoor', { color: 0xa9adab, rough: 0.22, metal: 0.9, tex: 'metal', bump: 0.1 }), k * 0.005, 0, 0.062, k * 0.59, 2.18, 0.08);
+    for (const k of [-1, 1]) slab(el, M('elevdoor', { color: 0xb4b8b5, rough: 0.38, metal: 0.45, tex: 'metal', bump: 0.1 }), k * 0.005, 0, 0.062, k * 0.59, 2.18, 0.08);
     slab(el, MAT.steel, 0.95, 1.0, 0, 1.1, 1.3, 0.025);
     for (const y of [1.1, 1.2]) cyl(el, R.em(0xffcf80, 0.6), 0.016, 0.016, 0.01, 1.025, y, 0.03, 12, { rx: PI / 2 });
     sign(el, 0.3, 0.1, 200, (c, w, h) => { c.fillStyle = '#050505'; c.fillRect(0, 0, w, h); txt(c, '▲ 1', w / 2, h / 2 + 1, h * 0.7, '#ff5a36'); }, 0, 2.45, 0.008, 0, { glow: 0.9 });
+    slab(el, M('elevframe', { color: 0x8e918f, rough: 0.35, metal: 0.4 }), -0.75, 0, 0, 0.75, 2.35, 0.06);
+    // 층별 안내판(엘리베이터 옆)
+    sign(root, 0.62, 0.86, 300, (c, w, h) => {
+      c.fillStyle = '#2b2d2b'; c.fillRect(0, 0, w, h); c.fillStyle = '#d9d4c2'; c.fillRect(0, 0, w, h * 0.14); txt(c, '층별 안내', w / 2, h * 0.075, h * 0.08, '#222');
+      [['5F', '대표 사무실'], ['4F', '회의실'], ['3F', '사무실'], ['2F', '자료실'], ['1F', '로비 · 관리실'], ['B1', '창고'], ['B2', '주차장']].forEach(([f, n], i) => { const y = h * (0.22 + i * 0.11); txt(c, f, w * 0.16, y, h * 0.06, '#e6e1cf', 'bold', 'center'); txt(c, n, w * 0.3, y, h * 0.05, '#bfbaa8', 'normal', 'left'); c.fillStyle = '#3c3f3c'; c.fillRect(w * 0.06, y + h * 0.05, w * 0.88, 2); });
+    }, 4.495, 1.55, -5.75, -PI / 2);
     // 대기 벤치(오른쪽 벽)
     const bn = grp(root, 4.05, 0, -3.8, -PI / 2);
     for (const k of [-0.75, 0.75]) { slab(bn, MAT.dsteel, k - 0.025, 0, -0.2, k + 0.025, 0.42, 0.2); slab(bn, MAT.dsteel, k - 0.025, 0.42, -0.24, k + 0.025, 0.85, -0.2); }
@@ -235,6 +240,12 @@ const office = {
     lathe(wc, M('jug', { color: 0x5d7a8a, rough: 0.05, metal: 0.1, opacity: 0.6 }), [[0, 0], [0.13, 0.02], [0.14, 0.3], [0.1, 0.38], [0.03, 0.4], [0, 0.4]], 0, 1.0, 0, 18);
     const pr = grp(root, -4.0, 0, -2.4, PI / 2);
     box(pr, MAT.wplastic, 0.6, 1.0, 0.55, 0, 0, 0, { r: 0.02 }); box(pr, M('prtop', { color: 0x3a3c3e, rough: 0.5 }), 0.55, 0.08, 0.45, 0, 1.0, -0.03, { r: 0.02 });
+    // 왼쪽 벽 낮은 수납장 + 바인더, 창가 화분
+    const cab = M('cabinet', { color: 0x8c8a82, rough: 0.5, metal: 0.2 });
+    slab(root, cab, -4.5, 0, -6.2, -4.05, 0.9, -4.4);
+    for (let i = 0; i < 3; i++) slab(root, M('cabline', { color: 0x3a3a36, rough: 0.6 }), -4.052, 0.05, -6.2 + i * 0.6 + 0.59, -4.048, 0.88, -6.2 + i * 0.6 + 0.6);
+    for (let i = 0; i < 9; i++) slab(root, M('binder' + (i % 3), { color: [0x2c3e5a, 0x5a2c2c, 0x3a3a3a][i % 3], rough: 0.6 }), -4.45, 0.9, -6.1 + i * 0.07, -4.15, 1.2 - (i % 4) * 0.01, -6.05 + i * 0.07);
+    plant(root, -3.95, -7.5, 1.2);
     // 조명
     for (const [x, z, sh] of [[-2.2, -2.6, false], [2.2, -2.6, true], [-2.2, -6, true], [2.2, -6, false]]) troffer(R, root, x, 2.8, z, 1.2, 0.6, { shadow: sh, i: 20 });
   },
@@ -358,91 +369,118 @@ const storage = {
   figures: [{ from: [-0.7, -7.55], to: [0.45, -1.6] }],
 };
 
-// ───────────────────────── CAM 05 비상 계단 (꺾인 계단: 왼쪽은 올라가고 오른쪽은 내려간다)
-const RISE = 1.5 / 9, RUN = 0.28, S0 = -1.8, S1 = S0 - 9 * RUN; // 계단 시작/끝 z
+// ───────────────────────── CAM 05 비상 계단
+// 꺾인(ㄷ자) 계단. 층 계단참 천장 구석에서 내려다본다. 왼쪽 줄은 위층으로 올라가 반층 계단참에서 꺾이고,
+// 오른쪽 줄은 아래층으로 내려간다. 오른쪽 위로는 반층 계단참에서 위층으로 되돌아오는 계단 밑면이 보인다.
+const RISE = 1.5 / 9, RUN = 0.28, S0 = -2.3, S1 = S0 - 9 * RUN; // 계단 시작/끝 z
 function stairY(x, z) { // 바닥 높이
   if (z > S0) return 0;
   if (z < S1) return x < 0 ? 1.5 : -1.5;
   const n = Math.min(9, Math.ceil((S0 - z) / RUN));
   return (x < 0 ? 1 : -1) * n * RISE;
 }
+// 벽면에 붙는 다각형(걸레받이 위 페인트 띠 등). pts: [z, y]
+function wallBand(root, mat, x, pts) {
+  const sh = new T.Shape(); sh.moveTo(...pts[0]); pts.slice(1).forEach((p) => sh.lineTo(...p));
+  const m = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: false }), mat); m.rotation.y = -PI / 2; m.position.x = x; m.userData.noShadow = true; root.add(m);
+  return m;
+}
 const stair = {
-  id: 'stair', cam: 'CAM 05', name: '비상 계단', lights: [1], fog: 0.04, env: 0.09, exposure: 1.1,
-  view: { pos: [1.35, 2.62, 0.15], look: [-0.95, 0.45, -3.6], fov: 64 },
+  id: 'stair', cam: 'CAM 05', name: '비상 계단', lights: [1], fog: 0.04, env: 0.1, exposure: 1.1,
+  view: { pos: [1.05, 2.86, 0.28], look: [-0.5, 0.55, -4.5], fov: 62 },
   ground: (x, z) => stairY(x, z),
   build(root, R) {
-    const wall = plaster(0xa29f93, 's'), lower = M('stairpaint', { color: 0x58625a, rough: 0.5, tex: 'plaster', bump: 0.2 });
-    const conc = concrete(0x7d7c75), tread = M('tread', { color: 0x75746c, rough: 0.8, tex: 'concrete', bump: 0.6 });
-    const nose = M('nosing', { color: 0x262624, rough: 0.7 }), yel = M('nosey', { color: 0xa88a1a, rough: 0.6 });
+    const wall = plaster(0xa9a69a, 's'), conc = concrete(0x7d7c75);
+    const paint = M('stairpaint', { color: 0x3a453e, rough: 0.45, side: T.DoubleSide });
+    const tread = M('tread', { color: 0x7a7970, rough: 0.8, tex: 'concrete', bump: 0.5 });
+    const nose = M('nosing', { color: 0x3e3e3a, rough: 0.55, metal: 0.4 }), yel = M('nosey', { color: 0xb39318, rough: 0.6 });
     // 벽(아래층까지 이어짐)
     slab(root, wall, -1.8, -1.7, -6.4, -1.6, 4.6, 0.6, { uv: 2 }); slab(root, wall, 1.6, -1.7, -6.4, 1.8, 4.6, 0.6, { uv: 2 });
     slab(root, wall, -1.8, -1.7, -6.4, 1.8, 4.6, -6.2, { uv: 2 }); slab(root, wall, -1.8, -1.7, 0.4, 1.8, 4.6, 0.6, { uv: 2 });
-    slab(root, lower, -1.6, 0, -1.8, -1.594, 1.1, 0.4); slab(root, lower, -1.6, 1.5, -6.2, 1.6, 2.6, -6.194);
-    slab(root, lower, -1.6, -1.5, -6.2, 1.6, -0.4, -6.194);
-    // 층계참(현재 층), 위층 바닥(천장), 위 계단참, 아래 계단참
+    // 아랫부분 페인트 띠: 계단 기울기를 따라 올라가고 내려간다
+    wallBand(root, paint, -1.594, [[0.4, 1.05], [S0, 1.05], [S1, 2.55], [-6.2, 2.55], [-6.2, -1.5], [0.4, -1.5]]);
+    wallBand(root, paint, 1.598, [[0.4, 1.05], [S0, 1.05], [S1, -0.45], [-6.2, -0.45], [-6.2, -1.6], [0.4, -1.6]]);
+    slab(root, paint, -1.6, 1.5, -6.2, 1.6, 2.55, -6.194); slab(root, paint, -1.6, -1.5, -6.2, 1.6, -0.45, -6.194);
+    slab(root, paint, -1.6, 0, 0.394, 1.6, 1.05, 0.4);
+    // 층 계단참, 위층 바닥(천장), 위·아래 반층 계단참
     slab(root, conc, -1.6, -0.25, S0, 1.6, 0, 0.4, { uv: 2 });
     slab(root, conc, -1.6, 3.0, S0, 1.6, 3.25, 0.4, { uv: 2 });
     slab(root, conc, -1.6, 1.3, -6.2, 1.6, 1.5, S1, { uv: 2 });
     slab(root, conc, -1.6, -1.75, -6.2, 1.6, -1.5, S1, { uv: 2 });
     slab(root, concrete(0x6a6a64), -1.6, 4.5, -6.2, 1.6, 4.7, S0, { uv: 3 });
-    // 계단 세 줄: 올라가는 줄(왼쪽), 내려가는 줄(오른쪽), 위에서 되돌아오는 줄(오른쪽 위)
+    // 계단 세 줄: 올라가는 줄(왼쪽), 내려가는 줄(오른쪽), 반층에서 위층으로 되돌아오는 줄(오른쪽 위)
     for (let i = 0; i < 9; i++) {
-      const za = S0 - i * RUN, zb = za - RUN;
+      const za = S0 - i * RUN, zb = za - RUN, edge = i === 0 || i === 8 ? yel : nose; // 첫 단·끝 단만 노란 표시
       const yu = (i + 1) * RISE; slab(root, tread, -1.6, yu - 0.35, zb, -0.07, yu, za, { uv: 2 });
-      slab(root, i % 3 ? nose : yel, -1.6, yu - 0.012, za - 0.06, -0.07, yu + 0.003, za);
+      slab(root, edge, -1.6, yu - 0.012, za - 0.05, -0.07, yu + 0.004, za);
       const yd = -(i + 1) * RISE; slab(root, tread, 0.07, yd - 0.35, zb, 1.6, yd, za, { uv: 2 });
-      slab(root, nose, 0.07, yd - 0.012, zb, 1.6, yd + 0.003, zb + 0.06);
+      slab(root, i === 0 || i === 8 ? yel : nose, 0.07, -i * RISE - 0.012, za - 0.05, 1.6, -i * RISE + 0.004, za);
       const yr = 1.5 + (9 - i) * RISE; slab(root, tread, 0.07, yr - 0.32, zb, 1.6, yr, za, { uv: 2 });
-      slab(root, nose, 0.07, yr - 0.012, za - 0.06, 1.6, yr + 0.003, za);
+      slab(root, nose, 0.07, yr - 0.012, za - 0.05, 1.6, yr + 0.004, za);
     }
     slab(root, conc, -1.6, -1.5, S1, -0.07, 0, S0); // 올라가는 계단 밑 채움
-    const sof = box(root, conc, 1.53, 0.18, Math.hypot(9 * RUN, 1.5), 0.835, 0, (S0 + S1) / 2, { rx: -Math.atan2(1.5, 9 * RUN), uv: 2 }); sof.position.y = 2.17 - 0.22;
-    // 가운데 벽 + 난간
+    // 되돌아오는 계단의 밑면(칠한 콘크리트)
+    const sof = box(root, wall, 1.53, 0.16, Math.hypot(9 * RUN, 1.5), 0.835, 0, (S0 + S1) / 2, { rx: -Math.atan2(1.5, 9 * RUN), uv: 2 }); sof.position.y = 2.25 - 0.3;
+    // 가운데 칸막이벽(콘크리트 난간벽) + 손스침
     const sh = new T.Shape(); [[-S0 + 0.05, -1.5], [-S0 + 0.05, 0.95], [-S1, 2.45], [-S1, -1.5]].forEach((p, i) => (i ? sh.lineTo(...p) : sh.moveTo(...p)));
-    const cw = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }), conc); cw.rotation.y = PI / 2; cw.position.set(-0.07, 0, 0); root.add(cw);
+    const cw = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }), wall); cw.rotation.y = PI / 2; cw.position.set(-0.07, 0, 0); root.add(cw);
     const rail = M('handrail', { color: 0x2f3a33, rough: 0.4, metal: 0.5 });
-    rod(root, rail, 0.025, [-0.15, 1.0, S0 + 0.1], [-0.15, 2.5, S1], 10); rod(root, rail, 0.025, [0.15, 0.9, S0 + 0.1], [0.15, -0.6, S1], 10);
-    rod(root, rail, 0.025, [0.15, 2.4, S1], [0.15, 3.9, S0], 10);
-    rod(root, rail, 0.022, [-1.53, 0.9, S0], [-1.53, 2.4, S1], 10);
-    for (const z of [S0, S1]) rod(root, rail, 0.01, [-1.53, stairY(-1, z + 0.01) + 0.9, z], [-1.6, stairY(-1, z + 0.01) + 0.9, z], 6);
-    // 층 표시 반대쪽 작은 안내판, 배관
-    sign(root, 0.36, 0.2, 300, (c, w, h) => { c.fillStyle = '#d9d4c2'; c.fillRect(0, 0, w, h); txt(c, '▲ 2F', w / 2, h * 0.3, h * 0.26, '#222'); txt(c, '▼ B1', w / 2, h * 0.72, h * 0.26, '#222'); }, -1.594, 1.55, -1.75, PI / 2);
-    rod(root, M('sprk', { color: 0x8a1f18, rough: 0.5 }), 0.035, [1.5, -1.6, -6.1], [1.5, 4.5, -6.1], 12);
-    // 조명: 문 위 벽등, 위 계단참 벽등
+    rod(root, rail, 0.03, [0, 1.0, S0 - 0.05], [0, 2.5, S1], 10); // 난간벽 위
+    rod(root, rail, 0.025, [0.2, 0.88, S0], [0.2, -0.62, S1], 10); // 내려가는 쪽
+    rod(root, rail, 0.025, [0.2, 0.88, S0], [0.2, 0.88, S0 + 0.25], 6); rod(root, rail, 0.025, [0.2, 0.88, S0 + 0.25], [0.2, 0.3, S0 + 0.25], 6);
+    rod(root, rail, 0.022, [-1.53, 0.9, S0], [-1.53, 2.4, S1], 10); rod(root, rail, 0.022, [1.53, 0.9, S0], [1.53, -0.6, S1], 10);
+    for (const [x, sx] of [[-1.53, -1], [1.53, 1]]) for (const z of [S0, S1]) rod(root, rail, 0.01, [x, stairY(x, z + (z === S0 ? 0.01 : -0.01)) + 0.9, z], [x + sx * 0.07, stairY(x, z + (z === S0 ? 0.01 : -0.01)) + 0.9, z], 6);
+    // 반층 계단참 창문(밤이라 어둡다)
+    const win = grp(root, -0.9, 2.35, -6.19);
+    box(win, MAT.alu, 0.95, 0.9, 0.06, 0, 0, 0); box(win, M('nightglass', { color: 0x050708, rough: 0.05, metal: 0.5 }), 0.85, 0.8, 0.02, 0, 0.05, 0.03);
+    box(win, MAT.alu, 0.03, 0.8, 0.03, 0, 0.05, 0.04); box(win, MAT.alu, 1.0, 0.04, 0.14, 0, -0.02, 0.05);
+    // 배관(스프링클러 입상관)
+    rod(root, M('sprk', { color: 0x8a1f18, rough: 0.5 }), 0.04, [1.48, -1.6, -6.08], [1.48, 4.5, -6.08], 12);
+    // 조명: 문 위 벽등, 위·아래 반층 계단참 벽등
     const wl = (x, y, z, ry, sh, i) => {
       const g = grp(root, x, y, z, ry); box(g, MAT.wplastic, 0.32, 0.14, 0.08, 0, -0.07, 0.04, { r: 0.02 });
       plane(g, R.em(0xf2f0e2, 2.2), 0.26, 0.09, 0, 0, 0.082).userData.noShadow = true;
       const p = new T.Vector3(0, 0, 0.3).applyAxisAngle(new T.Vector3(0, 1, 0), ry).add(new T.Vector3(x, y, z));
       R.point(p.x, p.y, p.z, { i, color: 0xf0ecd8, shadow: sh }); R.glow(root, p.x - (p.x - x) * 0.7, y, p.z - (p.z - z) * 0.7, 0.55, 0xf2f0e2, 0.4);
     };
-    wl(-1.6, 2.45, -1.05, PI / 2, true, 4.5);
-    wl(-0.4, 3.6, -6.2, 0, true, 5.5);
+    wl(-1.6, 2.45, -0.85, PI / 2, true, 4.2);
+    wl(0.55, 3.6, -6.2, 0, true, 5.0);
+    wl(0.8, 0.62, -6.2, 0, false, 2.6);
+    // 소화기(소화전함 아래)
+    const ext = grp(root, -1.42, 0, -1.92);
+    box(ext, M('extbase', { color: 0x1a1a1a, rough: 0.7 }), 0.24, 0.03, 0.24, 0, 0, 0);
+    cyl(ext, M('extred', { color: 0x9e1a12, rough: 0.35 }), 0.075, 0.075, 0.48, 0, 0.03, 0, 16);
+    ball(ext, M('extred', { color: 0x9e1a12, rough: 0.35 }), 0.075, 0, 0.51, 0); cyl(ext, MAT.black, 0.02, 0.02, 0.08, 0, 0.56, 0, 8);
+    rod(ext, MAT.black, 0.012, [0, 0.6, 0], [0.09, 0.5, 0.03], 6); rod(ext, MAT.black, 0.01, [0.09, 0.5, 0.03], [0.08, 0.2, 0.06], 6);
+    // 층 안내판(소화전함 위)
+    sign(root, 0.42, 0.2, 300, (c, w, h) => { c.fillStyle = '#d9d4c2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#555'; c.lineWidth = 4; c.strokeRect(3, 3, w - 6, h - 6); txt(c, '▲ 2F  옥상', w / 2, h * 0.32, h * 0.24, '#222'); txt(c, '▼ B1  주차장', w / 2, h * 0.7, h * 0.24, '#222'); }, -1.594, 1.86, -1.92, PI / 2);
   },
   objects: [
     { id: 'number', alt: true, make(root, R, alt) {
-      return sign(root, 0.9, 0.55, 260, (c, w, h) => { c.clearRect(0, 0, w, h); c.globalAlpha = 0.9; txt(c, alt ? 'B4' : '1F', w / 2, h / 2 + 6, h * 0.95, '#d8d2bf', '900'); }, -1.593, 2.25, -2.55, PI / 2, { alpha: true });
+      return sign(root, 0.9, 0.55, 260, (c, w, h) => { c.clearRect(0, 0, w, h); c.globalAlpha = 0.9; txt(c, alt ? 'B4' : '1F', w / 2, h / 2 + 6, h * 0.95, '#2d3a33', '900'); }, -1.593, 2.35, -3.15, PI / 2, { alpha: true });
     } },
-    { id: 'door', alt: true, make: (root, R, alt) => door(R, root, -1.6, 0, -1.05, PI / 2, { w: 0.9, bar: true, window: true, open: alt ? 0.75 : 0, mat: M('sdoor', { color: 0x6a4e34, rough: 0.5, tex: 'metal', bump: 0.15 }), label: (c, w, h) => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, w, h); txt(c, '1층 복도', w / 2, h / 2 + 2, h * 0.45, '#fff'); } }) },
+    { id: 'door', alt: true, make: (root, R, alt) => door(R, root, -1.6, 0, -0.85, PI / 2, { w: 0.9, bar: true, window: true, open: alt ? 0.75 : 0, mat: M('sdoor', { color: 0x5d6b62, rough: 0.5, tex: 'metal', bump: 0.15 }), label: (c, w, h) => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, w, h); txt(c, '1층 복도', w / 2, h / 2 + 2, h * 0.45, '#fff'); } }) },
     { id: 'hose', miss: true, make(root) {
-      const g = grp(root, -1.6, 1.3, -3.55, PI / 2), red = M('hosebox', { color: 0x9a1c14, rough: 0.4 });
-      box(g, red, 0.75, 0.95, 0.18, 0, 0.45, 0.09); box(g, M('hosewin', { color: 0x1a0b0a, rough: 0.1, metal: 0.4 }), 0.5, 0.55, 0.01, -0.06, 0.62, 0.18);
-      sign(g, 0.6, 0.12, 300, (c, w, h) => { c.fillStyle = '#9a1c14'; c.fillRect(0, 0, w, h); txt(c, '소화전', w / 2, h / 2 + 2, h * 0.7, '#fff'); }, 0, 0.55, 0.185);
+      const g = grp(root, -1.6, 0.72, -1.92, PI / 2), red = M('hosebox', { color: 0x9a1c14, rough: 0.4 });
+      box(g, red, 0.62, 0.95, 0.16, 0, 0, 0.08); box(g, M('hosewin', { color: 0x1a0b0a, rough: 0.1, metal: 0.4 }), 0.4, 0.42, 0.01, 0, 0.36, 0.16);
+      box(g, MAT.steel, 0.03, 0.1, 0.02, 0.24, 0.42, 0.17);
+      sign(g, 0.5, 0.1, 300, (c, w, h) => { c.fillStyle = '#9a1c14'; c.fillRect(0, 0, w, h); txt(c, '소화전', w / 2, h / 2 + 2, h * 0.7, '#fff'); }, 0, 0.12, 0.165);
       return g;
     } },
-    { id: 'bucket', alt: true, make: (root, R, alt) => (alt ? bucket(root, -0.85, stairY(-1, S0 - 3.5 * RUN), S0 - 3.5 * RUN, false, 0x7a6a2a) : bucket(root, 0.35, 0, -1.55, false, 0x7a6a2a)) },
-    { id: 'broom', miss: true, make(root) {
-      const g = grp(root, 0.05, 0, -1.74); g.rotation.z = -0.18; g.rotation.x = 0.06;
-      cyl(g, MAT.wood, 0.012, 0.012, 1.2, 0, 0.1, 0, 8);
-      box(g, M('bristle', { color: 0x6a5a3a, rough: 1 }), 0.3, 0.12, 0.06, 0, 0, 0, { r: 0.02 });
+    { id: 'bucket', alt: true, make: (root, R, alt) => (alt ? bucket(root, -0.85, stairY(-1, S0 - 3.5 * RUN), S0 - 3.5 * RUN, false, 0xb09a2e) : bucket(root, 0.42, 0, -1.75, false, 0xb09a2e)) },
+    { id: 'broom', miss: true, make(root) { // 소화전함 옆 벽에 기대 둔 빗자루
+      const g = grp(root, -1.42, 0, -1.5); g.rotation.z = 0.1; const k = grp(g, 0, 0, 0, PI / 2);
+      cyl(k, MAT.wood, 0.013, 0.013, 1.25, 0, 0.1, 0, 8);
+      box(k, M('bristle', { color: 0x8a7a4a, rough: 1 }), 0.3, 0.13, 0.07, 0, 0, 0, { r: 0.02 });
       return g;
     } },
   ],
   extras: [
     { id: 'doll', make: (root) => doll(root, -0.85, stairY(-1, S0 - 4.5 * RUN), S0 - 4.5 * RUN - 0.05, 0.25, 1.1) },
-    { id: 'shoes', make: (root) => shoes(root, -0.5, -1.3, 0.5) },
-    { id: 'balloon', make: (root, R) => balloon(R, root, -0.55, 1.95, -3.0) },
+    { id: 'shoes', make: (root) => shoes(root, -0.6, -2.05, 0.35, 0x6a5a48) },
+    { id: 'balloon', make: (root, R) => balloon(R, root, -0.55, 1.95, -3.2) },
   ],
-  figures: [{ from: [-0.85, -5.4], to: [0.3, -0.95], tilt: 0.2 }],
+  figures: [{ from: [-0.85, -5.5], to: [0.2, -1.05], tilt: 0.2 }],
 };
 
 // ───────────────────────── CAM 06 B2 주차장 (기둥 간격 7.5m 격자, 가운데 차로 + 양쪽 직각 주차)

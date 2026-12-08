@@ -91,25 +91,26 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 .bar .night { margin-left: auto; }
 .bar .clock { font: 700 24px var(--sys); color: var(--phos); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
 .desk { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 20vw, 380px); grid-template-rows: minmax(0, 1fr); gap: 14px; padding: 14px; min-height: 0; }
-.monitor-wrap { display: flex; align-items: center; justify-content: center; min-height: 0; container-type: size; }
+.monitor-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; container-type: size; --fitw: min(100cqw, calc((100cqh - 44px) * 16 / 9)); }
 .monitor {
-  position: relative; aspect-ratio: 16 / 9; width: min(100cqw, calc(100cqh * 16 / 9));
+  position: relative; aspect-ratio: 16 / 9; width: var(--fitw); flex: none;
   background: #000; border: 10px solid #171a17; border-radius: 6px;
   box-shadow: 0 0 0 1px #2a2f29, inset 0 0 40px rgba(0,0,0,.8), 0 20px 60px rgba(0,0,0,.6);
 }
 #feed { display: block; width: 100%; height: 100%; filter: brightness(var(--bright, 1)) contrast(1.05); }
 .monitor::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 2px; box-shadow: inset 0 0 80px rgba(0,0,0,.55); background: linear-gradient(160deg, rgba(255,255,255,.035), transparent 40%); }
-.scan { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.55); font: 700 20px var(--sys); color: var(--phos); }
-.scan > div { text-align: center; }
-.scan i { position: absolute; left: 20%; right: 20%; bottom: 36%; height: 3px; background: #1d241c; }
+/* 모니터 아래 상태 줄: 안내 글이 카메라 화면을 가리지 않게 여기에 띄운다 */
+.status { position: relative; width: var(--fitw); height: 36px; flex: none; border: 1px solid var(--line); background: var(--panel); }
+.scan { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; font: 700 15px var(--sys); color: var(--phos); }
+.scan i { position: relative; width: min(220px, 30%); height: 3px; background: #1d241c; }
 .scan i::after { content: ""; position: absolute; inset: 0; background: var(--phos); transform-origin: left; animation: fill 2.2s linear forwards; }
 @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .dots::after { content: "..."; animation: dots 1s steps(4) infinite; display: inline-block; width: 1.5em; text-align: left; overflow: hidden; vertical-align: bottom; }
 @keyframes dots { from { width: 0; } to { width: 1.5em; } }
-.toast { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); padding: 10px 18px; background: rgba(5,7,5,.85); border: 1px solid #2f382d; font: 700 16px var(--sys); opacity: 0; transition: opacity .3s; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.toast { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 14px; font: 700 15px var(--sys); opacity: 0; transition: opacity .3s; white-space: nowrap; overflow: hidden; pointer-events: none; }
 .toast.on { opacity: 1; }
-.toast.good { color: var(--phos); border-color: #4c5f47; }
-.toast.bad { color: #e07b6e; border-color: #6a2e27; }
+.toast.good { color: var(--phos); background: #0f150e; }
+.toast.bad { color: #e07b6e; background: #160c0a; }
 
 .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .cams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -142,6 +143,14 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 
 /* 모달 */
 .modal { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.6); z-index: 10; padding: 16px; }
+/* 보고서는 오른쪽 패널 자리에 띄워 감시 화면을 가리지 않는다(넓은 화면) */
+@media (min-width: 901px) {
+  #m-report { left: auto; width: calc(clamp(280px, 20vw, 380px) + 28px); top: 47px; place-items: start stretch; padding: 14px; background: rgba(5,6,5,.94); border-left: 1px solid var(--line); overflow: auto; }
+  #m-report .sheet { width: 100%; padding: 16px; box-shadow: none; }
+  #m-report .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #m-report .kinds button { min-height: 52px; padding: 8px 10px; }
+  #m-report .chips button { min-height: 34px; padding: 4px 9px; }
+}
 .sheet { width: min(560px, 100%); background: #0d0f0d; border: 1px solid #2a3128; padding: 24px; box-shadow: 0 30px 80px #000; }
 .sheet.small { width: min(380px, 100%); }
 .lab { font: 13px var(--sys); color: var(--dim); margin: 14px 0 8px; }
@@ -179,7 +188,16 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
   html, body { overflow: auto; }
   .desk { grid-template-columns: minmax(0, 1fr); }
   .monitor-wrap { container-type: inline-size; }
-  .monitor { width: 100%; }
+  .monitor, .status { width: 100%; }
+  .desk { grid-template-rows: auto; align-content: start; }
+  .monitor-wrap { justify-content: flex-start; }
+  .status { height: auto; min-height: 36px; }
+  .toast, .scan { position: relative; inset: auto; min-height: 34px; padding: 6px 10px; white-space: normal; text-align: center; font-size: 13px; }
+  .toast:not(.on) { display: none; }
+  /* 보고서는 화면 아래쪽에 붙여 위의 감시 화면이 보이게 한다 */
+  #m-report { position: fixed; top: auto; height: max(300px, calc(100% - 400px)); padding: 0; place-items: stretch; background: none; }
+  #m-report .sheet { overflow: auto; padding: 14px 16px; border-width: 1px 0 0; }
+  #m-report .kinds button { min-height: 50px; padding: 7px 10px; }
   .cams { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .log { max-height: 140px; }
   #s-game { overflow: auto; }

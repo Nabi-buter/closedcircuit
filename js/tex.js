@@ -48,11 +48,11 @@ const GEN = {
   plaster() {
     const n = 256, r = rand(11), lo = fbm(n, 3, 5, r), hi = vnoise(n, 96, r), drip = new Float32Array(n);
     for (let k = 0; k < 18; k++) { const x = (r() * n) | 0, len = 0.15 + r() * 0.6; for (let w = -2; w <= 2; w++) { const i = (x + w + n) % n; drip[i] = Math.max(drip[i], len * (1 - Math.abs(w) * 0.3)); } }
-    return paint(n, (x, y, i) => { const v = y / n, d = drip[x] && v < drip[x] ? 26 * (1 - v / drip[x]) : 0; return 132 + (lo[i] - 0.5) * 70 + (hi[i] - 0.5) * 16 - d; });
+    return paint(n, (x, y, i) => { const v = y / n, d = drip[x] && v < drip[x] ? 26 * (1 - v / drip[x]) : 0; return 132 + (lo[i] - 0.5) * 34 + (hi[i] - 0.5) * 14 - d * 0.7; });
   },
   concrete() {
     const n = 256, r = rand(7), lo = fbm(n, 3, 5, r), st = fbm(n, 4, 4, r), hi = vnoise(n, 128, r), cr = cracks(n, r, 6, 140);
-    return paint(n, (x, y, i) => 128 + (lo[i] - 0.5) * 90 + (hi[i] - 0.5) * 30 + (r() - 0.5) * 14 - (st[i] > 0.6 ? (st[i] - 0.6) * 300 : 0) - cr[i] * 60);
+    return paint(n, (x, y, i) => 128 + (lo[i] - 0.5) * 55 + (hi[i] - 0.5) * 26 + (r() - 0.5) * 14 - (st[i] > 0.62 ? (st[i] - 0.62) * 200 : 0) - cr[i] * 26);
   },
   tile() {
     const n = 256, r = rand(3), dirt = fbm(n, 4, 4, r), hi = vnoise(n, 128, r), off = Array.from({ length: 16 }, () => r() - 0.5);
@@ -73,7 +73,7 @@ const GEN = {
   },
   carpet() {
     const n = 256, r = rand(5), lo = fbm(n, 4, 3, r), mid = vnoise(n, 64, r);
-    return paint(n, (x, y, i) => 128 + (r() - 0.5) * 46 + (lo[i] - 0.5) * 44 + (mid[i] - 0.5) * 18 + ((x + y) % 6 < 2 ? 5 : 0));
+    return paint(n, (x, y, i) => 128 + (r() - 0.5) * 40 + (lo[i] - 0.5) * 20 + (mid[i] - 0.5) * 14 + ((x + y) % 6 < 2 ? 5 : 0));
   },
   panel() {
     const n = 256, r = rand(13), st = fbm(n, 3, 4, r), hi = vnoise(n, 128, r);
@@ -100,7 +100,7 @@ const GEN = {
   // 렌즈 얼룩과 노출 불균일: 화면 전체에 얇게
   grime() {
     const n = 256, r = rand(17), lo = fbm(n, 2, 4, r), sp = fbm(n, 16, 2, r);
-    return paint(n, (x, y, i) => 128 + (lo[i] - 0.5) * 80 + (sp[i] > 0.7 ? -40 : 0));
+    return paint(n, (x, y, i) => 128 + (lo[i] - 0.5) * 46 + (sp[i] > 0.8 ? -(sp[i] - 0.8) * 90 : 0));
   },
 };
 

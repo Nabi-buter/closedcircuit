@@ -589,16 +589,24 @@ export function sedan(parent, x, z, ry = 0, color = 0xa8aca8, o = {}) { // 세�
   const body = M('car' + color, { color, rough: 0.28, metal: 0.55 });
   const L = 4.6, Wd = 1.78;
   const sh = new T.Shape();
-  const pts = [[-2.3, 0.32], [-2.32, 0.62], [-2.18, 0.8], [-1.4, 0.86], [-0.85, 1.36], [0.55, 1.4], [1.2, 0.9], [2.15, 0.82], [2.32, 0.62], [2.3, 0.3], [-2.3, 0.3]];
-  sh.moveTo(...pts[0]); pts.slice(1).forEach((p) => sh.lineTo(...p));
-  const eg = new T.ExtrudeGeometry(sh, { depth: Wd - 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 3, curveSegments: 4 });
-  eg.translate(0, 0, -(Wd - 0.16) / 2);
-  mesh(g, eg, body);
-  // 유리(옆창, 앞뒤 유리)
-  const gs = new T.Shape(); [[-1.3, 0.9], [-0.82, 1.32], [0.52, 1.35], [1.1, 0.92]].forEach((p, i) => (i ? gs.lineTo(...p) : gs.moveTo(...p)));
-  const gg = new T.ExtrudeGeometry(gs, { depth: Wd - 0.06, bevelEnabled: false }); gg.translate(0, 0, -(Wd - 0.06) / 2);
-  mesh(g, gg, M('carglass', { color: 0x05070a, rough: 0.05, metal: 0.6 }));
-  box(g, body, 0.06, 0.42, Wd - 0.04, -0.15, 0.9, 0); // B 필러
+  const ext = (pts, w, bev, mat) => {
+    const sh = new T.Shape(); sh.moveTo(...pts[0]); pts.slice(1).forEach((p) => sh.lineTo(...p));
+    const eg = new T.ExtrudeGeometry(sh, { depth: w, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 3, curveSegments: 4 });
+    eg.translate(0, 0, -w / 2); return mesh(g, eg, mat);
+  };
+  // 아랫몸(보닛·트렁크 포함)과 그보다 좁은 객실(유리)을 따로 만들어 옆면이 안쪽으로 기울어 보이게 한다
+  ext([[-2.3, 0.3], [-2.33, 0.6], [-2.22, 0.82], [-1.4, 0.88], [1.15, 0.9], [2.12, 0.8], [2.33, 0.6], [2.3, 0.3]], Wd - 0.18, 0.08, body);
+  const cw = Wd - 0.44, glass = M('carglass', { color: 0x05070a, rough: 0.05, metal: 0.6 });
+  ext([[-1.42, 0.88], [-0.86, 1.33], [0.5, 1.36], [1.18, 0.9]], cw, 0.03, glass);
+  box(g, body, 1.38, 0.05, cw - 0.02, -0.18, 1.34, 0, { r: 0.02 }); // 지붕
+  for (const sz of [-1, 1]) {
+    const zz = sz * (cw / 2 + 0.015);
+    rod(g, body, 0.035, [1.16, 0.9, zz], [0.5, 1.36, zz], 6); // A 필러
+    rod(g, body, 0.06, [-1.4, 0.88, zz], [-0.86, 1.35, zz], 6); // C 필러
+    box(g, body, 0.08, 0.46, 0.02, -0.15, 0.89, zz); // B 필러
+    box(g, body, 0.12, 0.08, 0.14, 0.95, 0.88, sz * (Wd / 2 + 0.02), { r: 0.02 }); // 사이드미러
+    box(g, M('seam', { color: 0x0a0a0a, rough: 0.9 }), 0.012, 0.5, 0.005, -0.15, 0.34, sz * 0.868); // 문 틈
+  }
   for (const sx of [-1.45, 1.4]) for (const sz of [-1, 1]) {
     mesh(g, new T.CylinderGeometry(0.33, 0.33, 0.22, 20), MAT.rubber, sx, 0.33, sz * (Wd / 2 - 0.09), Math.PI / 2);
     mesh(g, new T.CylinderGeometry(0.2, 0.2, 0.225, 12), MAT.alu, sx, 0.33, sz * (Wd / 2 - 0.09), Math.PI / 2);
