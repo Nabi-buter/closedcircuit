@@ -23,18 +23,19 @@ export class Feed {
   }
 
   // 캐시 키: 같은 모습이면 같은 키. 인물은 접근 정도를 20단계로 끊어 굽는다(조금씩 '움직인' 것처럼 보인다)
-  key(room, an, t) {
+  key(room, an, t, gl) { return this.key0(room, an, t) + (gl ? '|g' : ''); }
+  key0(room, an, t) {
     if (!an || an.kind === 'camera') return room.id;
     if (an.kind === 'light') return Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86 ? room.id : room.id + '|dark';
     if (an.kind === 'scare') return `${room.id}|scare:${an.mode}${an.dark ? '|dark' : ''}`;
     if (an.kind === 'figure') return `${room.id}|f${an.target}:${Math.round((an.p || 0) * 20)}:${an.p > 0.45 ? 'e' : ''}`;
     return `${room.id}|${an.kind}:${an.target}`;
   }
-  get(room, an, t) {
-    const k = this.key(room, an, t);
+  get(room, an, t, gl = false) {
+    const k = this.key(room, an, t, gl);
     let img = this.cache.get(k);
     if (img) { this.cache.delete(k); this.cache.set(k, img); return img; }
-    img = this.bake(room, an, k.endsWith('|dark'));
+    img = this.bake(room, an, k.includes('|dark'), gl);
     this.cache.set(k, img);
     if (this.cache.size > MAX_CACHE) this.cache.delete(this.cache.keys().next().value);
     return img;
@@ -50,9 +51,9 @@ export class Feed {
     }
   }
 
-  bake(room, an, dark) {
+  bake(room, an, dark, gl = false) {
     const cv = mk(W, H), c = cv.getContext('2d');
-    renderRoom(room, an, dark, c);
+    renderRoom(room, an, dark, c, gl);
     // 렌즈 얼룩 / 노출 불균일
     c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.45; c.drawImage(tex('grime'), 0, 0, W, H); c.globalAlpha = 1;
     // 저채도 + 녹회색 톤, 살짝 대비
@@ -84,7 +85,7 @@ export class Feed {
   }
 
   present(ctx, room, an, t, osd, opt = {}) {
-    let src = this.get(room, an, t);
+    let src = this.get(room, an, t, !!opt.glimpse);
     if (!opt.thumb) src = this.barrel(src);
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
     const cam = an && an.kind === 'camera' ? an.variant : null;

@@ -18,6 +18,7 @@ let sess = null, nightN = 1, clock = 0, last = performance.now();
 let frameT = 0, frameGap = 0.08;
 const frameDue = (dt, force) => { frameT += dt; if (!force && frameT < frameGap) return false; frameT = 0; frameGap = 0.07 + Math.random() * 0.04 + (Math.random() < 0.04 ? 0.12 : 0); return true; };
 let glitch = 0, scan = null, flickT = 0, dying = null, thumbs = [], thumbI = 0, thumbT = 0, meterT = 0;
+let ghost = null; // 이상 현상과 별개로 잠깐 비치는 그것: { type: flash|thumb|look, cam, t, show }
 let repCam = 0, repKind = null, toastTimer = null, titleFig = 0, titleNext = 9, onNext = null;
 
 const feedCtx = $('#feed').getContext('2d');
@@ -33,7 +34,7 @@ function resetOverlays() {
   $('#m-report').hidden = true; $('#m-pause').hidden = true; $('#scan').hidden = true;
   $('#btn-report').disabled = false; scan = null;
   clearTimeout(toastTimer); $('#toast').className = 'toast';
-  flickT = 0; feed.dim = 0; document.body.classList.remove('flick');
+  flickT = 0; feed.dim = 0; document.body.classList.remove('flick'); ghost = null;
   $('#s-game').classList.remove('shake'); $('#scare-flash').classList.remove('on');
   document.querySelectorAll('#cams .cam.dead').forEach((b) => b.classList.remove('dead'));
 }
@@ -135,6 +136,13 @@ const hooks = {
   fail(reason, cam, sum) { startDying(reason, cam, sum); },
   win(sum) { finishNight(sum); },
   // 다른 화면에서 생긴 이상은 가끔 희미한 소리로 알려준다(어디서인지는 알려주지 않는다)
+  // 깜짝 등장: flash(지금 보는 화면에 한순간), thumb(작은 화면에만 비치고 눌러 보면 없다), look(그 카메라를 보는 순간)
+  ghost(e) {
+    const others = sess.cams.filter((c) => c !== sess.room && sess.anoms.get(c)?.kind !== 'figure');
+    const cam = e.cam ?? (e.ghost === 'thumb' ? others[Math.floor(Math.random() * others.length)] : sess.room);
+    if (cam == null) return;
+    ghost = { type: e.ghost, cam, t: e.ghost === 'flash' ? 0.3 : e.ghost === 'thumb' ? 9 : 45, show: 0, wait: 0 };
+  },
   spawned(an) { if (an.cam !== sess.room && Math.random() < 0.6) snd.cue(an.kind); },
 };
 
@@ -318,14 +326,16 @@ function gameFrame(dt) {
 
   const ri = sess.room;
   const an = sess.anoms.get(ri);
+  const gl = ghostFrame(dt, ri, an);
   // 지켜보고 있는 인물이 한 걸음 다가올 때마다 발소리
   if (an && an.kind === 'figure') { const st = Math.round(an.p * 20); if (an._s != null && st > an._s) snd.step(); an._s = st; }
-  if (frameDue(dt, glitch > 0.6)) feed.present(feedCtx, ROOMS[ri], an, clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch });
+  if (frameDue(dt, glitch > 0.6 || gl === 'start')) feed.present(feedCtx, ROOMS[ri], an, clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: !!gl });
   thumbT -= dt;
   if (thumbT <= 0 && thumbs.length) {
     thumbT = 0.07;
     const i = thumbI++ % thumbs.length, r = sess.cams[i];
-    feed.present(thumbs[i], ROOMS[r], sess.anoms.get(r), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : 0 });
+    const tg = ghost && ghost.type === 'thumb' && ghost.cam === r && r !== ri;
+    feed.present(thumbs[i], ROOMS[r], sess.anoms.get(r), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg });
   }
   $('#clock').textContent = hm(sess.hour);
   meterT -= dt;
@@ -336,6 +346,31 @@ function gameFrame(dt) {
     $('#integrity').parentElement.parentElement.classList.toggle('warn', v <= 35);
   }
   snd.setTension(sess.tension);
+}
+// 깜짝 등장 진행. 메인 화면에 그것을 그려야 하면 true('start'는 막 나타난 순간)를 돌려준다
+function ghostFrame(dt, ri, an) {
+  if (!ghost) return false;
+  const g = ghost;
+  if (an && an.kind === 'figure' && g.cam === ri && !g.show) { g.wait += dt; if (g.wait > 6) ghost = null; return false; } // 다른 인물과 겹치지 않게
+  if (g.type === 'thumb') {
+    g.t -= dt;
+    if (ri === g.cam) { ghost = null; glitch = 0.9; snd.static(0.3, 0.2); snd.breath(); return false; } // 눌러 보면 없다. 대신 등 뒤에서 숨소리
+    if (g.t <= 0) ghost = null;
+    return false;
+  }
+  if (g.type === 'look' && !g.show) { // 화면을 바꾸고 잡음이 가라앉은 뒤에 보인다
+    g.t -= dt; if (g.t <= 0) { ghost = null; return false; }
+    if (ri !== g.cam) { g.delay = 0; return false; }
+    g.delay = (g.delay || 0) + dt; if (g.delay < 0.45) return false; g.show = 0.6;
+  }
+  if (g.type === 'flash' && !g.show) { if (ri !== g.cam) { g.cam = ri; } g.show = g.t; }
+  if (g.show > 0) {
+    const first = !g.started; g.started = true; g.show -= dt;
+    if (first) { snd.glimpse(); return 'start'; }
+    if (g.show <= 0 || ri !== g.cam) { ghost = null; glitch = 1; snd.cut(); snd.static(0.4, 0.25); return false; }
+    return true;
+  }
+  return false;
 }
 function titleFrame(dt) {
   titleNext -= dt;

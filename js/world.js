@@ -1,5 +1,5 @@
 // 3D 장면을 굽는 렌더러. 방마다 장면을 한 번 만들고, 이상 현상에 따라 보이기/위치만 바꿔 다시 찍는다.
-import { T, Rig, figure, facePlate } from './kit.js';
+import { T, Rig, figure, facePlate, posture } from './kit.js';
 
 export const W = 640, H = 360;
 let renderer = null, env = null;
@@ -26,6 +26,8 @@ function build(room) {
     objs.set(o.id, [a, b]);
   }
   for (const e of room.extras) { const g = e.make(root, R); g.visible = false; extras.set(e.id, g); }
+  // 잠깐 비치는 그것(이상 현상과 별개)
+  const ghost = figure(root, { eyes: true, tilt: 0.2 }); ghost.visible = false;
   const figs = room.figures.map((f) => [figure(root, { tilt: f.tilt, h: f.h }), figure(root, { tilt: f.tilt, h: f.h, eyes: true, arm: f.arm })]);
   figs.flat().forEach((g) => (g.visible = false));
   // 점프 스케어 때만 켜는 렌즈 옆 보조광(적외선 조명처럼): 얼굴이 어둠에 묻히지 않게
@@ -34,11 +36,11 @@ function build(room) {
   root.traverse((m) => { if (m.isMesh && !m.userData.noShadow) { m.castShadow = true; m.receiveShadow = true; } });
   const v = room.view, cam = new T.PerspectiveCamera(v.fov ?? 60, W / H, 0.05, 90);
   cam.position.set(...v.pos); cam.lookAt(new T.Vector3(...v.look));
-  return { scene, R, objs, extras, figs, cam, scareLight, plate };
+  return { scene, R, objs, extras, figs, ghost, cam, scareLight, plate };
 }
 
 // 굽기: 장면을 찍어 2D 캔버스(c)에 옮긴다
-export function renderRoom(room, an, dark, c) {
+export function renderRoom(room, an, dark, c, glimpse = false) {
   if (!renderer) init();
   let b = built.get(room.id);
   if (!b) { b = build(room); built.set(room.id, b); }
@@ -56,7 +58,15 @@ export function renderRoom(room, an, dark, c) {
     const x = f.from[0] + (f.to[0] - f.from[0]) * k, z = f.from[1] + (f.to[1] - f.from[1]) * k;
     g.position.set(x, room.ground ? room.ground(x, z) : 0, z);
     g.rotation.y = Math.atan2(b.cam.position.x - x, b.cam.position.z - z) + (f.turn ?? 0) * (1 - k);
+    posture(g, Math.round(p * 20) + an.target * 7);
     g.visible = true;
+  }
+  b.ghost.visible = false;
+  if (glimpse && room.glimpse) { // 지정된 자리에 서서 카메라를 올려다본다
+    const [x, z] = room.glimpse, g = b.ghost;
+    g.position.set(x, room.ground ? room.ground(x, z) : 0, z);
+    g.rotation.y = Math.atan2(b.cam.position.x - x, b.cam.position.z - z);
+    posture(g, 3); g.visible = true;
   }
   b.R.set(!dark);
   b.scene.environmentIntensity = (room.env ?? 0.12) * (dark ? 0.12 : 1);

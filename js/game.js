@@ -54,6 +54,7 @@ export class Session {
     if (e.sfx) k.sfx(e.sfx);
     if (e.force) this.spawn(e.force.cam, e.force.kind);
     if (e.flicker) k.flicker(e.flicker);
+    if (e.ghost) k.ghost && k.ghost(e);
     if (e.addCam != null && !this.cams.includes(e.addCam)) { this.cams.push(e.addCam); k.camsChanged(e.addCam); }
   }
 

@@ -137,6 +137,28 @@ export class Sound {
       this.out(fl, t, 0.15, 0.06, 0.8, 0.4); o.start(t); o.stop(t + 1.1);
     } else { this.noise(0.12, { type: 'lowpass', f: 260, q: 1, peak: 0.12, at, rev: 0.5 }); this.noise(0.08, { type: 'lowpass', f: 300, q: 1, peak: 0.06, at: at + 0.17, rev: 0.5 }); }
   }
+  // 감시실 문손잡이를 누가 밖에서 돌린다: 금속 걸쇠가 덜컥거리고 문짝이 틀에 부딪힌다
+  handle() {
+    let at = 0.3;
+    for (let i = 0; i < 7; i++) {
+      this.noise(0.03, { f: 2300 + Math.random() * 600, q: 5, peak: 0.16, at, rev: 0.15 });
+      this.noise(0.05, { type: 'lowpass', f: 240, q: 1, peak: i % 3 === 2 ? 0.35 : 0.12, at: at + 0.01, rev: 0.2 });
+      at += i === 3 ? 0.55 : 0.09 + Math.random() * 0.06;
+    }
+  }
+  // 바로 뒤에서 들리는 느린 숨(잔향 없이 가깝게)
+  breath() {
+    for (const [at, d] of [[0, 1.1], [1.6, 1.4]]) {
+      this.noise(d, { f: 900, q: 0.9, peak: 0.09, a: d * 0.45, at });
+      this.noise(d * 0.8, { type: 'highpass', f: 3500, peak: 0.02, a: d * 0.4, at });
+    }
+  }
+  // 화면 속에 잠깐 비친 순간: 크지 않게 '쿵' 하고 현이 짧게 긁힌다
+  glimpse() {
+    this.tone(48, 0.7, { peak: 0.3, a: 0.01, slide: 36 });
+    this.noise(0.06, { type: 'lowpass', f: 300, q: 1, peak: 0.25 });
+    for (const [f, d] of [[466, 0], [494, 9], [523, -7]]) this.tone(f, 0.9, { type: 'sawtooth', peak: 0.022, a: 0.01, lp: 3000, detune: d, rev: 0.4 });
+  }
   // 지켜보는 화면 속 인물이 한 걸음 다가올 때
   step() { this.footstep(0, 0.3, 0.25); }
   // 게임 오버: 낮은 드론이 점점 밝아지며 차오른다

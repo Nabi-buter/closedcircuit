@@ -37,6 +37,7 @@ function feedTex(seed) {
 const lobby = {
   id: 'lobby', cam: 'CAM 01', name: '1F 로비', lights: [1], fog: 0.03, env: 0.1, exposure: 1.05,
   view: { pos: [1.3, 2.95, -0.35], look: [-0.5, 0.8, -8], fov: 62 },
+  glimpse: [-3.3, -5.3], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
     shell(root, 9, 11, 3.2, {
       floor: M('lobbyfloor', { color: 0x8c887c, rough: 0.28, tex: 'tile', bump: 0.3 }),
@@ -143,6 +144,7 @@ const lobby = {
 const corridor = {
   id: 'corridor', cam: 'CAM 02', name: '2F 복도', lights: [1], fog: 0.035, env: 0.1, exposure: 1.15,
   view: { pos: [0.72, 2.42, -0.3], look: [-0.12, 0.95, -18], fov: 58 },
+  glimpse: [0.2, -4.6], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
     shell(root, 2.4, 26, 2.7, {
       floor: M('lino', { color: 0x6c695f, rough: 0.32, tex: 'lino', bump: 0.25 }),
@@ -202,7 +204,7 @@ const corridor = {
     { id: 'shoes', make: (root) => shoes(root, -0.1, -6.2, 0) },
   ],
   figures: [
-    { from: [0.0, -25.3], to: [0.15, -2.6] },
+    { from: [0.0, -15.5], to: [0.15, -2.6] },
     { from: [-1.05, -10.5], to: [-0.2, -2.6], tilt: -0.1, turn: 1.2 },
   ],
 };
@@ -211,6 +213,7 @@ const corridor = {
 const office = {
   id: 'office', cam: 'CAM 03', name: '3F 사무실', lights: [1], fog: 0.035, env: 0.1,
   view: { pos: [3.9, 2.55, -0.3], look: [-0.6, 0.7, -6.2], fov: 60 },
+  glimpse: [1.5, -3.4], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
     shell(root, 9, 8, 2.8, {
       floor: M('carpet', { color: 0x4a4d4f, rough: 1, tex: 'carpet', bump: 0.8 }),
@@ -310,6 +313,7 @@ const office = {
 const storage = {
   id: 'storage', cam: 'CAM 04', name: 'B1 창고', lights: [1], fog: 0.05, env: 0.06, exposure: 1.1,
   view: { pos: [1.9, 2.72, -0.3], look: [-0.35, 0.6, -6.5], fov: 62 },
+  glimpse: [-0.1, -6.3], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
     shell(root, 6, 8, 3, { floor: concrete(0x66655e), ceil: concrete(0x55554f), wall: concrete(0x8a887e) }, { uv: { floor: 2.5, ceil: 3, wall: 2.5 } });
     for (const z of [-2.5, -5.5]) slab(root, M('pipe', { color: 0x6a6c68, rough: 0.5, metal: 0.4 }), -3, 2.75, z - 0.05, 3, 2.85, z + 0.05);
@@ -388,6 +392,7 @@ function wallBand(root, mat, x, pts) {
 const stair = {
   id: 'stair', cam: 'CAM 05', name: '비상 계단', lights: [1], fog: 0.04, env: 0.1, exposure: 1.1,
   view: { pos: [1.05, 2.86, 0.28], look: [-0.5, 0.55, -4.5], fov: 62 },
+  glimpse: [-0.85, S0 - 6 * RUN], // 잠깐 비치는 그것이 서는 자리
   ground: (x, z) => stairY(x, z),
   build(root, R) {
     const wall = plaster(0xa9a69a, 's'), conc = concrete(0x7d7c75);
@@ -509,6 +514,7 @@ function mesh2(g, x, z) { const w = new T.Mesh(new T.CylinderGeometry(0.05, 0.05
 const parking = {
   id: 'parking', cam: 'CAM 06', name: 'B2 주차장', lights: [1], fog: 0.04, env: 0.08, exposure: 1.15,
   view: { pos: [-1.7, 2.12, -1.95], look: [0.9, 0.5, -15], fov: 64 },
+  glimpse: [0.4, -6.8], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
     shell(root, 18, 30, 2.75, { floor: M('epoxy', { color: 0x5d625d, rough: 0.45, tex: 'concrete', bump: 0.4 }), ceil: concrete(0x6e6d67), wall: concrete(0x8d8b81) }, { uv: { floor: 3, ceil: 3, wall: 3 } });
     slab(root, M('pkwall', { color: 0x3f5a48, rough: 0.6, tex: 'concrete', bump: 0.4 }), -9, 0, -30, 9, 1.0, -29.99, { uv: 3 });
@@ -554,7 +560,7 @@ const parking = {
   ],
   figures: [
     { from: [3.95, -8.35], to: [-1.1, -3.5], turn: -1.4 },
-    { from: [0.2, -19.5], to: [-1.5, -3.7] },
+    { from: [0.3, -14.5], to: [-1.5, -3.7] },
   ],
 };
 
@@ -562,6 +568,7 @@ const parking = {
 const security = {
   id: 'security', cam: 'CAM 07', name: '감시실', lights: [1], fog: 0.04, env: 0.07, exposure: 1.3,
   view: { pos: [1.55, 2.32, 0.25], look: [-0.35, 0.8, -3.8], fov: 62 },
+  glimpse: [0.3, -2.35], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
     shell(root, 4.6, 4.4, 2.6, { floor: M('secfloor', { color: 0x4a4a46, rough: 0.6, tex: 'lino', bump: 0.3 }), ceil: M('ceilpanel', { color: 0xb3b0a5, rough: 0.9, tex: 'panel', bump: 0.4 }), wall: plaster(0x8e8c80) }, { base: base(), uv: { floor: 1.5, ceil: 1.2, wall: 2 } });
     const dk = desk(root, 0, -4.0, 3.2, 0.75, 0, { top: M('secdesk', { color: 0x3a3936, rough: 0.5 }) });
