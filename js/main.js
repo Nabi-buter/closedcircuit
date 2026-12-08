@@ -159,7 +159,7 @@ $('#cams').addEventListener('click', (e) => { const b = e.target.closest('.cam')
 
 function select(i) {
   if (!sess || mode !== 'play' || i < 0 || i >= sess.cams.length || i === sess.cur) return;
-  sess.cur = i; glitch = 0.9; snd.click();
+  sess.cur = i; glitch = 0.9; snd.switchCam();
   [...$('#cams').children].forEach((b, k) => b.classList.toggle('on', k === i));
 }
 
@@ -177,7 +177,7 @@ function toast(msg, cls) {
 // ───────── 보고
 function openReport() {
   if (!sess || mode !== 'play' || scan) return;
-  mode = 'report'; repCam = sess.cur; repKind = null; snd.click();
+  mode = 'report'; repCam = sess.cur; repKind = null; snd.paper();
   renderReport(); $('#m-report').hidden = false;
 }
 function renderReport() {
@@ -186,8 +186,8 @@ function renderReport() {
   $('#rep-send').disabled = !repKind;
 }
 function closeReport() { $('#m-report').hidden = true; if (mode === 'report') mode = 'play'; }
-$('#rep-cams').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { repCam = +b.dataset.c; snd.click(); renderReport(); } });
-$('#rep-kinds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { repKind = b.dataset.k; snd.click(); renderReport(); } });
+$('#rep-cams').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { repCam = +b.dataset.c; snd.write(0.22); renderReport(); } });
+$('#rep-kinds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { repKind = b.dataset.k; snd.write(0.3); renderReport(); } });
 $('#rep-cancel').addEventListener('click', closeReport);
 $('#rep-send').addEventListener('click', sendReport);
 $('#btn-report').addEventListener('click', openReport);
@@ -198,7 +198,7 @@ function sendReport() {
   scan = { t: 2.2, cam: sess.cams[repCam], kind: repKind };
   const s = $('#scan'); s.hidden = false;
   const bar = s.querySelector('i'); bar.replaceWith(bar.cloneNode()); // 진행 막대 애니메이션 재시작
-  $('#btn-report').disabled = true; snd.static(0.4, 0.1);
+  $('#btn-report').disabled = true; snd.write(0.9); snd.static(0.4, 0.05);
 }
 function resolveScan() {
   const { cam, kind } = scan; scan = null;
@@ -367,8 +367,8 @@ window.addEventListener('keydown', (e) => {
     else if (c === 'KeyR' || c === 'Space') { e.preventDefault(); openReport(); }
     else if (c === 'Escape') pause(true);
   } else if (mode === 'report') {
-    if (digit && +digit <= CATEGORIES.length) { repKind = CATEGORIES[+digit - 1].id; snd.click(); renderReport(); }
-    else if (c === 'ArrowRight' || c === 'ArrowLeft') { repCam = (repCam + (c === 'ArrowRight' ? 1 : -1) + sess.cams.length) % sess.cams.length; snd.click(); renderReport(); }
+    if (digit && +digit <= CATEGORIES.length) { repKind = CATEGORIES[+digit - 1].id; snd.write(0.3); renderReport(); }
+    else if (c === 'ArrowRight' || c === 'ArrowLeft') { repCam = (repCam + (c === 'ArrowRight' ? 1 : -1) + sess.cams.length) % sess.cams.length; snd.write(0.22); renderReport(); }
     else if (c === 'Enter') { e.preventDefault(); sendReport(); }
     else if (c === 'Escape') closeReport();
   } else if (mode === 'pause') {

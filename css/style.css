@@ -34,9 +34,9 @@ body.flick #app { animation: flick 0.18s steps(2) infinite; }
 #s-title { align-items: center; justify-content: flex-start; }
 #title-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55) blur(1px); }
 #s-title::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,6,5,.92) 0%, rgba(5,6,5,.55) 50%, rgba(5,6,5,.2) 100%); }
-.title-wrap { position: relative; padding: 0 max(7vw, 24px); max-width: 640px; }
+.title-wrap { position: relative; padding: 0 max(7vw, 24px); max-width: 100%; }
 .kicker { font: 15px var(--sys); color: var(--dim); margin: 0 0 8px; }
-h1 { font: 800 clamp(56px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40px; color: #dfe4da; letter-spacing: -0.02em; text-shadow: 0 0 30px rgba(169,196,160,.15); }
+h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40px; white-space: nowrap; color: #dfe4da; letter-spacing: -0.02em; text-shadow: 0 0 30px rgba(169,196,160,.15); }
 .menu { display: grid; gap: 4px; width: min(300px, 100%); }
 .menu button { text-align: left; background: none; border: 0; border-left: 2px solid transparent; padding: 10px 16px; font-size: 18px; color: var(--ink); min-height: 44px; transition: background .15s, border-color .15s; }
 .menu button:hover, .menu button:focus-visible { background: rgba(169,196,160,.07); border-left-color: var(--phos); outline: none; }
@@ -90,7 +90,7 @@ h1 { font: 800 clamp(56px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 .bar { display: flex; align-items: center; gap: 20px; padding: 8px 18px; border-bottom: 1px solid var(--line); font: 13px var(--sys); color: var(--dim); }
 .bar .night { margin-left: auto; }
 .bar .clock { font: 700 24px var(--sys); color: var(--phos); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
-.desk { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; padding: 14px; min-height: 0; }
+.desk { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 20vw, 380px); grid-template-rows: minmax(0, 1fr); gap: 14px; padding: 14px; min-height: 0; }
 .monitor-wrap { display: flex; align-items: center; justify-content: center; min-height: 0; container-type: size; }
 .monitor {
   position: relative; aspect-ratio: 16 / 9; width: min(100cqw, calc(100cqh * 16 / 9));
@@ -157,7 +157,6 @@ h1 { font: 800 clamp(56px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 
 /* 죽음 연출 */
 #s-game.dying .side, #s-game.dying .bar { opacity: .25; transition: opacity 1s; }
-#s-game { position: relative; }
 #scare-flash { position: absolute; inset: 0; pointer-events: none; z-index: 30; opacity: 0; background: radial-gradient(ellipse at center, rgba(120,0,0,.15), rgba(40,0,0,.85)); mix-blend-mode: multiply; }
 #scare-flash.on { opacity: 1; }
 #s-game.shake .monitor { animation: shake .09s steps(2) infinite; }

@@ -73,6 +73,19 @@ export class Sound {
   }
 
   // ───────── 인터페이스: 삐 소리 대신 기계식 딸깍임·무전 잡음
+  // 카메라 전환: 딸깍 + 아주 옅은 화면 노이즈
+  switchCam() { this.click(); this.noise(0.2, { f: 3600, q: 0.6, peak: 0.03, a: 0.01 }); this.noise(0.12, { type: 'highpass', f: 7000, peak: 0.012, at: 0.02 }); }
+  // 보고서: 종이 넘기는 소리, 펜으로 적는 소리
+  paper() { this.noise(0.22, { type: 'lowpass', f: 1800, q: 0.6, peak: 0.07, a: 0.03 }); this.noise(0.12, { f: 4200, q: 0.8, peak: 0.025, at: 0.05 }); }
+  write(dur = 0.5) {
+    let at = 0;
+    while (at < dur) {
+      const d = 0.05 + Math.random() * 0.11;
+      this.noise(d, { f: 2800 + Math.random() * 2600, q: 1.2 + Math.random(), peak: 0.035 + Math.random() * 0.045, a: 0.008 + Math.random() * 0.02, at });
+      this.noise(d * 0.8, { type: 'lowpass', f: 600, q: 0.7, peak: 0.012, at });
+      at += d + 0.015 + Math.random() * 0.05;
+    }
+  }
   click() { this.noise(0.018, { type: 'highpass', f: 2500, q: 0.7, peak: 0.07 }); this.noise(0.03, { f: 1400, q: 4, peak: 0.05 }); }
   static(d = 0.35, peak = 0.2) { this.noise(d, { f: 3000, q: 0.5, peak: peak * 0.7 }); this.noise(d * 0.6, { type: 'highpass', f: 6000, peak: peak * 0.25 }); }
   // 메시지 수신: 짧은 무전 잡음(스켈치) + 작은 스피커로 나오는 낮은 신호음 하나
@@ -80,8 +93,12 @@ export class Sound {
     this.noise(0.06, { f: 1900, q: 1.4, peak: 0.07 });
     this.tone(760, 0.12, { type: 'triangle', peak: 0.035, at: 0.06, lp: 1600, a: 0.01 });
   }
-  // 바른 보고: 도장 찍듯 둔탁한 확인음
-  ok() { this.noise(0.05, { type: 'lowpass', f: 700, q: 1, peak: 0.28 }); this.tone(240, 0.12, { type: 'triangle', peak: 0.05, lp: 900, slide: 210 }); }
+  // 바른 보고: 신호가 잡히며 지직거림이 가라앉고, 장비 릴레이가 '철컥'
+  ok() {
+    this.noise(0.4, { f: 4200, q: 0.8, peak: 0.06, a: 0.01, f2: 700 });
+    this.noise(0.05, { type: 'lowpass', f: 220, q: 1, peak: 0.3, at: 0.32 });
+    this.noise(0.025, { f: 2600, q: 3, peak: 0.06, at: 0.32 });
+  }
   // 오보: 낮게 '부-' 하는 오류음 두 번
   bad() { for (const at of [0, 0.24]) this.tone(150, 0.16, { type: 'square', peak: 0.045, lp: 600, at, a: 0.01 }); }
   heartbeat() { this.tone(58, 0.16, { peak: 0.35, slide: 40 }); this.tone(52, 0.2, { peak: 0.25, at: 0.22, slide: 36 }); }
@@ -133,32 +150,36 @@ export class Sound {
   cut() { this.noise(0.05, { f: 3000, q: 0.4, peak: 0.45 }); }
 
   // ───────── 비명: 성대(톱니파) → 목소리 공명(포먼트) → 찢어지는 왜곡 → 방 잔향
-  scream(at = 0, dur = 1.7) {
+  scream(at = 0, dur = 1.9) {
     const ac = this.ac; if (!ac) return; const t = ac.currentTime + at;
-    if (!this.dist) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 3.2); } this.dist = c; }
-    const ws = ac.createWaveShaper(); ws.curve = this.dist; ws.oversample = '2x';
-    const bus = ac.createGain(); bus.gain.value = 0.35;
-    for (const [f, q, g] of [[950, 7, 1], [1500, 9, 0.75], [2900, 10, 0.45], [3900, 12, 0.2]]) {
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(f, t); bp.frequency.linearRampToValueAtTime(f * 0.9, t + dur); bp.Q.value = q;
-      const gg = ac.createGain(); gg.gain.value = g * 2.2; bus.connect(bp).connect(gg).connect(ws);
+    if (!this.dist) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 5); } this.dist = c; }
+    const ws = ac.createWaveShaper(); ws.curve = this.dist; ws.oversample = '4x';
+    const bus = ac.createGain(); bus.gain.value = 0.32;
+    // 높은 비명 모음('이-아')의 공명대
+    for (const [f, q, g] of [[1350, 6, 1], [2500, 8, 0.85], [3600, 9, 0.6], [5200, 10, 0.35]]) {
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(f * 1.08, t); bp.frequency.linearRampToValueAtTime(f * 0.92, t + dur); bp.Q.value = q;
+      const gg = ac.createGain(); gg.gain.value = g * 2.4; bus.connect(bp).connect(gg).connect(ws);
     }
-    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300; ws.connect(hp);
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600; ws.connect(hp);
+    const pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 3200; pk.Q.value = 1.2; pk.gain.value = 6; hp.connect(pk);
     const env = ac.createGain();
-    env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.75, t + 0.05); env.gain.setValueAtTime(0.75, t + dur * 0.55); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    hp.connect(env).connect(this.master);
-    const r = ac.createGain(); r.gain.value = 0.35; env.connect(r).connect(this.rev);
-    // 음높이: 확 치솟았다가 떨리며 천천히 무너진다
-    const lfo = ac.createOscillator(); lfo.frequency.value = 7.5; const lg = ac.createGain(); lg.gain.value = 38; lfo.connect(lg);
-    const jit = ac.createOscillator(); jit.type = 'square'; jit.frequency.value = 31; const jg = ac.createGain(); jg.gain.value = 14; jit.connect(jg);
-    for (const d of [0, 14, -11]) {
-      const o = ac.createOscillator(); o.type = 'sawtooth'; o.detune.value = d;
-      o.frequency.setValueAtTime(480, t); o.frequency.exponentialRampToValueAtTime(1180, t + 0.11);
-      o.frequency.linearRampToValueAtTime(1050, t + dur * 0.5); o.frequency.exponentialRampToValueAtTime(620, t + dur);
-      lg.connect(o.frequency); jg.connect(o.frequency); o.connect(bus); o.start(t); o.stop(t + dur + 0.05);
+    env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.8, t + 0.03); env.gain.setValueAtTime(0.8, t + dur * 0.6); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    pk.connect(env).connect(this.master);
+    const r = ac.createGain(); r.gain.value = 0.3; env.connect(r).connect(this.rev);
+    // 음높이: 순식간에 날카롭게 치솟아 떨리다가 갈라지며 내려온다
+    const lfo = ac.createOscillator(); lfo.frequency.value = 9; const lg = ac.createGain(); lg.gain.value = 70; lfo.connect(lg);
+    const jit = ac.createOscillator(); jit.type = 'square'; jit.frequency.value = 37; const jg = ac.createGain(); jg.gain.value = 30; jit.connect(jg);
+    const voices = [[0, 'sawtooth', 1], [16, 'sawtooth', 1], [-13, 'sawtooth', 1], [1200, 'triangle', 0.35]];
+    for (const [d, type, v] of voices) {
+      const o = ac.createOscillator(); o.type = type; o.detune.value = d; const og = ac.createGain(); og.gain.value = v;
+      o.frequency.setValueAtTime(820, t); o.frequency.exponentialRampToValueAtTime(1900, t + 0.07);
+      o.frequency.linearRampToValueAtTime(1720, t + dur * 0.55); o.frequency.exponentialRampToValueAtTime(1150, t + dur);
+      lg.connect(o.frequency); jg.connect(o.frequency); o.connect(og).connect(bus); o.start(t); o.stop(t + dur + 0.05);
     }
     lfo.start(t); jit.start(t); lfo.stop(t + dur + 0.05); jit.stop(t + dur + 0.05);
-    // 거친 숨소리
-    const s = ac.createBufferSource(); s.buffer = this.nb; const ng = ac.createGain(); ng.gain.value = 0.5; s.connect(ng).connect(bus); s.start(t, Math.random()); s.stop(t + dur);
+    // 갈라지는 숨소리(높은 대역)
+    const s = ac.createBufferSource(); s.buffer = this.nb; const nh = ac.createBiquadFilter(); nh.type = 'highpass'; nh.frequency.value = 2500;
+    const ng = ac.createGain(); ng.gain.value = 0.7; s.connect(nh).connect(ng).connect(bus); s.start(t, Math.random()); s.stop(t + dur);
   }
   play(id) { if (typeof this[id] === 'function') this[id](); }
 }
