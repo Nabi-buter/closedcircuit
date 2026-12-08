@@ -14,6 +14,9 @@ const SPEED = Number(new URLSearchParams(location.search).get('speed')) || 1;
 
 let mode = 'title'; // title | brief | play | report | pause | dying | result
 let sess = null, nightN = 1, clock = 0, last = performance.now();
+// 감시 카메라처럼 메인 화면은 초당 약 12장만 갱신한다(가끔 한 장씩 늦게)
+let frameT = 0, frameGap = 0.08;
+const frameDue = (dt, force) => { frameT += dt; if (!force && frameT < frameGap) return false; frameT = 0; frameGap = 0.07 + Math.random() * 0.04 + (Math.random() < 0.04 ? 0.12 : 0); return true; };
 let glitch = 0, scan = null, flickT = 0, dying = null, thumbs = [], thumbI = 0, thumbT = 0, meterT = 0;
 let repCam = 0, repKind = null, toastTimer = null, titleFig = 0, titleNext = 9, onNext = null;
 
@@ -240,7 +243,7 @@ function gameFrame(dt) {
 
   const ri = sess.room;
   const an = sess.anoms.get(ri);
-  feed.present(feedCtx, ROOMS[ri], an, clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch });
+  if (frameDue(dt, glitch > 0.6)) feed.present(feedCtx, ROOMS[ri], an, clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch });
   thumbT -= dt;
   if (thumbT <= 0 && thumbs.length) {
     thumbT = 0.07;
@@ -262,7 +265,7 @@ function titleFrame(dt) {
   if (titleNext <= 0) { titleFig = 0.22; titleNext = 14 + Math.random() * 12; }
   titleFig = Math.max(0, titleFig - dt);
   const an = titleFig > 0 ? { kind: 'figure', target: 0, p: 0.15 } : null;
-  feed.present(titleCtx, ROOMS[0], an, clock, null, { glitch: titleFig > 0 ? 0.5 : 0 });
+  if (frameDue(dt, false)) feed.present(titleCtx, ROOMS[0], an, clock, null, { glitch: titleFig > 0 ? 0.5 : 0 });
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;

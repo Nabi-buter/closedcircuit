@@ -1,61 +1,123 @@
-// CCTV 영상 렌더러: 장면 → 조명 → 색보정 → 노이즈/왜곡 → OSD
+// CCTV 영상 렌더러.
+// 1) 굽기(bake): 장면+조명+색보정+흐림을 한 장으로 만들어 캐시(정적 장면이므로 매 프레임 다시 그릴 필요가 없다)
+// 2) 출력(present): 광각 왜곡 → 반전/찢김 → 노이즈 → 롤링 바 → 비네팅 → OSD
 import { W, H, figure } from './draw.js';
+import { tex } from './tex.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const MAX_CACHE = 30;
 
 export class Feed {
   constructor() {
-    this.buf = mk(W, H); this.b = this.buf.getContext('2d');
+    this.cache = new Map();
     this.dk = mk(W, H); this.d = this.dk.getContext('2d');
-    this.noise = Array.from({ length: 6 }, () => {
+    this.half = mk(W / 2, H / 2); this.hc = this.half.getContext('2d');
+    this.ta = mk(W, H); this.tac = this.ta.getContext('2d');
+    this.db = mk(W, H); this.dbc = this.db.getContext('2d');
+    this.noise = Array.from({ length: 8 }, () => {
       const c = mk(320, 180), x = c.getContext('2d'), im = x.createImageData(320, 180);
-      for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = Math.random() * 200; }
+      for (let i = 0; i < im.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
       x.putImageData(im, 0, 0); return c;
     });
     this.dim = 0;
   }
 
-  scene(room, an, t) {
-    const c = this.b;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-    room.base(c, t);
+  // 캐시 키: 같은 모습이면 같은 키. 인물은 접근 정도를 20단계로 끊어 굽는다(조금씩 '움직인' 것처럼 보인다)
+  key(room, an, t) {
+    if (!an || an.kind === 'camera') return room.id;
+    if (an.kind === 'light') return Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86 ? room.id : room.id + '|dark';
+    if (an.kind === 'figure') return `${room.id}|f${an.target}:${Math.round((an.p || 0) * 20)}:${an.p > 0.45 ? 'e' : ''}`;
+    return `${room.id}|${an.kind}:${an.target}`;
+  }
+  get(room, an, t) {
+    const k = this.key(room, an, t);
+    let img = this.cache.get(k);
+    if (img) { this.cache.delete(k); this.cache.set(k, img); return img; }
+    img = this.bake(room, an, k.endsWith('|dark'));
+    this.cache.set(k, img);
+    if (this.cache.size > MAX_CACHE) this.cache.delete(this.cache.keys().next().value);
+    return img;
+  }
+
+  bake(room, an, dark) {
+    const cv = mk(W, H), c = cv.getContext('2d');
+    room.base(c);
+    if (!dark) { // 반들반들한 바닥에 비친 조명: 물체보다 먼저(물체를 뚫고 비치지 않게)
+      c.globalCompositeOperation = 'screen';
+      for (const g of room.gloss || []) {
+        c.save(); c.translate(g.x, g.y); c.scale(1, g.h / g.w);
+        const gr = c.createRadialGradient(0, 0, 0, 0, 0, g.w); gr.addColorStop(0, `rgba(235,240,225,${(g.a ?? 0.22) * 1.5})`); gr.addColorStop(1, 'rgba(235,240,225,0)');
+        c.fillStyle = gr; c.fillRect(-g.w, -g.w, g.w * 2, g.w * 2); c.restore();
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
     const items = [];
     for (const o of room.objects) {
       if (an && an.kind === 'missing' && an.target === o.id) continue;
       const alt = !!(an && an.kind === 'moved' && an.target === o.id);
-      items.push([alt && o.az != null ? o.az : o.z, () => o.draw(c, alt, t)]);
+      items.push([alt && o.az != null ? o.az : o.z, () => o.draw(c, alt)]);
     }
-    for (const e of room.extras) if (an && an.kind === 'extra' && an.target === e.id) items.push([e.z, () => e.draw(c, t)]);
+    for (const e of room.extras) if (an && an.kind === 'extra' && an.target === e.id) items.push([e.z, () => e.draw(c)]);
     if (an && an.kind === 'figure') {
-      const f = room.figures[an.target], p = an.p || 0, k = p * p;
+      const f = room.figures[an.target], p = Math.round((an.p || 0) * 20) / 20, k = p * p;
       const y = f.y + (f.ny - f.y) * k;
-      items.push([y, () => figure(c, f.x + (f.nx - f.x) * k, y, f.s + (f.ns - f.s) * k, { t, eyes: p > 0.45 })]);
+      items.push([y, () => figure(c, f.x + (f.nx - f.x) * k, y, f.s + (f.ns - f.s) * k, { t: 0, eyes: p > 0.45, tilt: f.tilt })]);
     }
     items.sort((a, b) => a[0] - b[0]).forEach((i) => i[1]());
 
     // 조명: 어둠 레이어에 빛 웅덩이를 뚫는다
-    const off = an && an.kind === 'light';
-    const blink = off && Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86;
-    const d = this.d, dark = Math.min(0.95, room.dark + this.dim);
+    const d = this.d;
     d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H);
-    d.fillStyle = `rgba(3,5,4,${off && !blink ? 0.93 : dark})`; d.fillRect(0, 0, W, H);
-    if (!off || blink) {
+    d.fillStyle = `rgba(3,5,4,${dark ? 0.93 : room.dark})`; d.fillRect(0, 0, W, H);
+    if (!dark) {
       d.globalCompositeOperation = 'destination-out';
       for (const L of room.lights) {
         const g = d.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
-        g.addColorStop(0, 'rgba(0,0,0,.92)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.5, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
         d.fillStyle = g; d.fillRect(0, 0, W, H);
       }
     }
     c.drawImage(this.dk, 0, 0);
-    // 저채도 + 녹회색 톤
-    c.globalCompositeOperation = 'saturation'; c.fillStyle = 'rgba(128,128,128,.7)'; c.fillRect(0, 0, W, H);
-    c.globalCompositeOperation = 'multiply'; c.fillStyle = '#c3d0bc'; c.fillRect(0, 0, W, H);
+    if (!dark) {
+      c.globalCompositeOperation = 'screen';
+      for (const L of room.lamps || []) { // 광원 번짐
+        const gr = c.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
+        gr.addColorStop(0, L.col || 'rgba(255,255,240,.55)'); gr.addColorStop(1, 'rgba(255,255,240,0)');
+        c.fillStyle = gr; c.fillRect(L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
+      }
+    }
+    // 렌즈 얼룩 / 노출 불균일
+    c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.45; c.drawImage(tex('grime'), 0, 0, W, H); c.globalAlpha = 1;
+    // 저채도 + 녹회색 톤, 살짝 대비
+    c.globalCompositeOperation = 'saturation'; c.fillStyle = 'rgba(128,128,128,.72)'; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = '#c4d0bc'; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(40,40,40,.35)'; c.fillRect(0, 0, W, H);
+    // 저해상도 감시 카메라처럼 디테일을 뭉갠다
     c.globalCompositeOperation = 'source-over';
+    this.hc.clearRect(0, 0, W / 2, H / 2); this.hc.drawImage(cv, 0, 0, W / 2, H / 2);
+    c.globalAlpha = 0.55; c.drawImage(this.half, 0, 0, W, H); c.globalAlpha = 1;
+    return cv;
+  }
+
+  // 광각 렌즈(배럴) 왜곡: 세로·가로 띠를 두 번 다시 그려 근사한다
+  barrel(src, k = 0.14) {
+    const a = this.tac, b = this.dbc;
+    a.clearRect(0, 0, W, H); b.clearRect(0, 0, W, H);
+    for (let x = 0; x < W; x += 2) {
+      const dx = (x + 1 - W / 2) / (W / 2), sc = (1 + k) / (1 + k * dx * dx), h = H * sc;
+      a.drawImage(src, x, 0, 2, H, x, (H - h) / 2, 2, h);
+    }
+    const k2 = k * 0.75;
+    for (let y = 0; y < H; y += 2) {
+      const dy = (y + 1 - H / 2) / (H / 2), sc = (1 + k2) / (1 + k2 * dy * dy), w = W * sc;
+      b.drawImage(this.ta, 0, y, W, 2, (W - w) / 2, y, w, 2);
+    }
+    return this.db;
   }
 
   present(ctx, room, an, t, osd, opt = {}) {
-    this.scene(room, an, t);
+    let src = this.get(room, an, t);
+    if (!opt.thumb) src = this.barrel(src);
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
     const cam = an && an.kind === 'camera' ? an.variant : null;
     ctx.save();
@@ -68,22 +130,29 @@ export class Feed {
       const n = 14;
       for (let i = 0; i < n; i++) {
         const sy = (i * H) / n, sh = H / n, off = Math.random() < g ? (Math.random() - 0.5) * g * 70 : 0;
-        ctx.drawImage(this.buf, 0, sy, W, sh, (off * cw) / W, (sy * ch) / H, cw, (sh * ch) / H + 1);
+        ctx.drawImage(src, 0, sy, W, sh, (off * cw) / W, (sy * ch) / H, cw, (sh * ch) / H + 1);
       }
-    } else ctx.drawImage(this.buf, 0, 0, cw, ch);
+    } else ctx.drawImage(src, 0, 0, cw, ch);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // 가끔 한 줄이 옆으로 밀리는 신호 잡음
+    if (!opt.thumb && Math.random() < 0.08) { const y = Math.random() * ch, h = 2 + Math.random() * 6; ctx.drawImage(ctx.canvas, 0, y, cw, h, (Math.random() - 0.5) * 16, y, cw, h); }
+    if (this.dim) { ctx.fillStyle = `rgba(0,0,0,${this.dim})`; ctx.fillRect(0, 0, cw, ch); }
+    // 노출 미세 흔들림
+    if (!opt.thumb) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; ctx.fillRect(0, 0, cw, ch); }
 
-    ctx.globalAlpha = Math.min(1, 0.11 + g * 0.6);
-    ctx.drawImage(this.noise[(Math.random() * 6) | 0], 0, 0, cw, ch);
-    ctx.globalAlpha = 1;
+    // 센서 노이즈(어두운 곳에서 더 거칠다)
+    const nz = this.noise[(Math.random() * this.noise.length) | 0];
+    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = Math.min(1, (opt.thumb ? 0.12 : 0.17) + g * 0.6); ctx.drawImage(nz, 0, 0, cw, ch);
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.025 + g * 0.2; ctx.drawImage(nz, 0, 0, cw, ch);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     const by = (((t * 0.07) % 1.3) - 0.15) * ch, bh = ch * 0.12;
     const gr = ctx.createLinearGradient(0, by - bh, 0, by + bh);
     gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(230,255,230,.05)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = gr; ctx.fillRect(0, by - bh, cw, bh * 2);
 
     if (!opt.thumb) {
-      const v = ctx.createRadialGradient(cw / 2, ch / 2, ch * 0.35, cw / 2, ch / 2, ch * 0.95);
-      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
+      const v = ctx.createRadialGradient(cw / 2, ch / 2, ch * 0.3, cw / 2, ch / 2, ch * 0.98);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.7, 'rgba(0,0,0,.25)'); v.addColorStop(1, 'rgba(0,0,0,.8)');
       ctx.fillStyle = v; ctx.fillRect(0, 0, cw, ch);
     }
     if (osd) this.osd(ctx, cw, ch, room, osd, t);
@@ -91,7 +160,7 @@ export class Feed {
   }
 
   osd(ctx, cw, ch, room, o, t) {
-    const fs = Math.round(ch * 0.042), pad = Math.round(ch * 0.04);
+    const fs = Math.round(ch * 0.042), pad = Math.round(ch * 0.045);
     ctx.font = `700 ${fs}px "Nanum Gothic Coding", monospace`;
     ctx.textBaseline = 'top';
     const txt = (s, x, y, al = 'left', col = '#e6ebe0') => {
