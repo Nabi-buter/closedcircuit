@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사각지대 — 야간 감시 기록</title>
+<meta name="claude:search" content="A first-person psychological horror browser game set in a security booth at night. The player watches seven CCTV camera feeds of an empty building, spots subtle anomalies such as moved objects, missing items, unknown figures and broken lights, and reports them before they pile up. Dark, low-light surveillance monitor interface with grainy green-grey video, scanlines and procedural ambient sound. Similar to observation-duty style spot-the-difference horror games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&family=Nanum+Myeongjo:wght@800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 타이틀 -->
+  <section id="s-title" class="screen on">
+    <canvas id="title-bg" width="1280" height="720"></canvas>
+    <div class="title-wrap">
+      <p class="kicker">세원빌딩 B동 · 야간 감시 기록</p>
+      <h1>사각지대</h1>
+      <nav class="menu" id="title-menu">
+        <button data-act="start" id="btn-start">근무 시작</button>
+        <button data-act="nights">밤 선택</button>
+        <button data-act="help">근무 수칙</button>
+        <button data-act="settings">설정</button>
+      </nav>
+      <p class="hint">헤드폰을 권장합니다. 소리가 단서가 됩니다.</p>
+    </div>
+
+    <div class="panel" id="p-nights" hidden>
+      <h2>밤 선택</h2>
+      <div id="night-list" class="night-list"></div>
+      <button class="ghost" data-close>닫기</button>
+    </div>
+    <div class="panel" id="p-help" hidden>
+      <h2>근무 수칙</h2>
+      <ol class="rules">
+        <li>근무 시작 직후 모든 카메라를 둘러보고 <b>평소 모습</b>을 기억한다.</li>
+        <li>평소와 다른 점을 발견하면 <b>보고</b>한다. 카메라와 이상 종류가 모두 맞아야 처리된다.</li>
+        <li>틀린 보고는 기록에 남고, 확인하는 동안 시간은 계속 흐른다.</li>
+        <li>방치된 이상이 다섯 개가 되면 감시 체계가 무너진다.</li>
+        <li>사람의 형체는 시간이 지날수록 카메라에 다가온다.</li>
+        <li>06:00까지 자리를 지킨다.</li>
+      </ol>
+      <table class="keys">
+        <tr><td><kbd>1</kbd>–<kbd>7</kbd></td><td>카메라 선택</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>이전 / 다음 카메라</td></tr>
+        <tr><td><kbd>R</kbd> 또는 <kbd>Space</kbd></td><td>이상 현상 보고</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>일시 정지</td></tr>
+      </table>
+      <button class="ghost" data-close>닫기</button>
+    </div>
+    <div class="panel" id="p-settings" hidden>
+      <h2>설정</h2>
+      <label class="row">음량 <input type="range" id="set-vol" min="0" max="1" step="0.05"></label>
+      <label class="row">화면 밝기 <input type="range" id="set-bright" min="0.7" max="1.5" step="0.05"></label>
+      <button class="ghost" id="btn-reset">기록 초기화</button>
+      <button class="ghost" data-close>닫기</button>
+    </div>
+  </section>
+
+  <!-- 브리핑 -->
+  <section id="s-brief" class="screen">
+    <article class="memo">
+      <p class="memo-head">세원빌딩 관리팀 <span id="brief-date"></span></p>
+      <h2 id="brief-title"></h2>
+      <div id="brief-text"></div>
+      <button id="btn-go" class="primary">근무 시작</button>
+    </article>
+  </section>
+
+  <!-- 근무 -->
+  <section id="s-game" class="screen">
+    <header class="bar">
+      <span class="sys">SEWON B-WING · CCTV CONTROL</span>
+      <span id="night-label" class="night"></span>
+      <span id="clock" class="clock">00:00</span>
+    </header>
+    <main class="desk">
+      <div class="monitor-wrap">
+        <div class="monitor" id="monitor">
+          <canvas id="feed" width="1280" height="720"></canvas>
+          <div id="scan" class="scan" hidden><div>이상 현상 확인 중<span class="dots"></span></div><i></i></div>
+          <div id="toast" class="toast"></div>
+        </div>
+      </div>
+      <aside class="side">
+        <div id="cams" class="cams"></div>
+        <div class="meter">
+          <div class="meter-top"><span>신호 무결성</span><b id="integrity">100%</b></div>
+          <div class="meter-bar"><i id="integrity-bar"></i></div>
+        </div>
+        <button id="btn-report" class="report">이상 현상 보고 <kbd>R</kbd></button>
+        <div class="log" id="log" aria-live="polite"></div>
+      </aside>
+    </main>
+
+    <div class="modal" id="m-report" hidden>
+      <div class="sheet">
+        <h2>이상 현상 보고</h2>
+        <p class="lab">카메라 <span class="muted">← →</span></p>
+        <div id="rep-cams" class="chips"></div>
+        <p class="lab">종류 <span class="muted">숫자키</span></p>
+        <div id="rep-kinds" class="kinds"></div>
+        <div class="actions">
+          <button class="ghost" id="rep-cancel">취소 <kbd>Esc</kbd></button>
+          <button class="primary" id="rep-send">보고 <kbd>Enter</kbd></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="m-pause" hidden>
+      <div class="sheet small">
+        <h2>일시 정지</h2>
+        <label class="row">음량 <input type="range" id="pause-vol" min="0" max="1" step="0.05"></label>
+        <div class="actions col">
+          <button class="primary" id="btn-resume">근무 계속</button>
+          <button class="ghost" id="btn-quit">근무 포기하고 나가기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="s-result" class="screen">
+    <article class="memo">
+      <p class="memo-head" id="res-head"></p>
+      <h2 id="res-title"></h2>
+      <div id="res-text"></div>
+      <dl class="stats" id="res-stats"></dl>
+      <div class="actions">
+        <button class="ghost" id="res-title-btn">타이틀</button>
+        <button class="primary" id="res-next">다음</button>
+      </div>
+    </article>
+  </section>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
