@@ -33,13 +33,25 @@ export class Session {
       const p = this.t / this.cfg.duration, [a, b] = this.cfg.spawn;
       this.next = rnd(a, b) * (1 - 0.35 * p);
     }
-    const lim = this.cfg.figureLimit;
-    for (const an of this.anoms.values()) {
+    const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [5, 8];
+    for (const an of [...this.anoms.values()]) {
       if (an.kind !== 'figure') continue;
-      // 지켜보고 있으면 더 빨리 다가온다
-      if (lim) an.p = Math.min(1, an.p + (dt * this.speed / lim) * (an.cam === this.room ? this.cfg.watchMul ?? 2.4 : 1));
-      if (lim && an.p >= 1) return this.fail('figure', an.cam);
+      const dts = dt * this.speed, watched = an.cam === this.room;
+      if (an.vanish != null) { // 사라진 뒤 잠깐의 정적, 그리고 화면 앞에 튀어나온다
+        an.vanish -= dts;
+        if (an.vanish <= 0) this.scare(an, false);
+        continue;
+      }
+      if (watched) { // 지켜보는 동안에는 다가오지 않는다. 대신 너무 오래 보고 있으면 사라진다
+        an.w = (an.w ?? 0) + dts; an.wl ??= rnd(w0, w1);
+        if (an.w >= an.wl) { an.vanish = rnd(0.9, 1.6); this.hooks.figureGone && this.hooks.figureGone(an); }
+      } else if (lim) { // 보지 않는 사이에 다가온다(눈을 돌리면 지켜본 시간은 천천히 줄어든다)
+        an.w = Math.max(0, (an.w ?? 0) - dts * 0.5);
+        an.p = Math.min(1, an.p + dts / lim);
+        if (an.p >= 1) this.scare(an, true);
+      }
     }
+    if (this.done) return;
     // 신호 무결성: 평소에도 조금씩, 방치된 이상 현상 수에 비례해 더 빨리 떨어진다
     const I = this.I;
     this.integrity = Math.max(0, this.integrity - dt * this.speed * (I.drain + I.per * this.anoms.size));
@@ -94,6 +106,12 @@ export class Session {
     this.hooks.spawned && this.hooks.spawned(an);
   }
 
+  // 인물이 화면 앞에 튀어나온다: 게임 오버 대신 신호 무결성이 크게 떨어지고 그 인물은 사라진다
+  scare(an, hijack) {
+    this.anoms.delete(an.cam); this.stats.scares = (this.stats.scares ?? 0) + 1;
+    this.integrity = Math.max(0, this.integrity - (this.cfg.scareHit ?? 30));
+    this.hooks.scare && this.hooks.scare(an.cam, hijack);
+  }
   report(cam, kind) {
     const an = this.anoms.get(cam);
     if (an && an.kind === kind) { this.anoms.delete(cam); this.stats.found++; this.integrity = Math.min(100, this.integrity + this.I.restore); return true; }

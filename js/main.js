@@ -18,6 +18,7 @@ let sess = null, nightN = 1, clock = 0, last = performance.now();
 let frameT = 0, frameGap = 0.08;
 const frameDue = (dt, force) => { frameT += dt; if (!force && frameT < frameGap) return false; frameT = 0; frameGap = 0.07 + Math.random() * 0.04 + (Math.random() < 0.04 ? 0.12 : 0); return true; };
 let glitch = 0, scan = null, flickT = 0, dying = null, thumbs = [], thumbI = 0, thumbT = 0, meterT = 0;
+let jump = null; // 인물이 화면 앞에 튀어나오는 중: { cam, t }
 let ghost = null; // 이상 현상과 별개로 잠깐 비치는 그것: { type: flash|thumb|look, cam, t, show }
 let repCam = 0, repKind = null, toastTimer = null, titleFig = 0, titleNext = 9, onNext = null;
 
@@ -34,7 +35,7 @@ function resetOverlays() {
   $('#m-report').hidden = true; $('#m-pause').hidden = true; $('#scan').hidden = true;
   $('#btn-report').disabled = false; scan = null;
   clearTimeout(toastTimer); $('#toast').className = 'toast';
-  flickT = 0; feed.dim = 0; document.body.classList.remove('flick'); ghost = null;
+  flickT = 0; feed.dim = 0; document.body.classList.remove('flick'); ghost = null; jump = null;
   $('#s-game').classList.remove('shake'); $('#scare-flash').classList.remove('on');
   document.querySelectorAll('#cams .cam.dead').forEach((b) => b.classList.remove('dead'));
 }
@@ -143,6 +144,14 @@ const hooks = {
     if (cam == null) return;
     ghost = { type: e.ghost, cam, t: e.ghost === 'flash' ? 0.3 : e.ghost === 'thumb' ? 9 : 45, show: 0, wait: 0 };
   },
+  // 지켜보던 인물이 사라졌다(곧 튀어나온다). 아주 짧은 잡음만
+  figureGone() { glitch = Math.max(glitch, 0.35); snd.static(0.18, 0.06); },
+  // 인물이 화면 앞에 튀어나온다. 보고 있지 않던 화면이면 메인 화면을 잠깐 빼앗는다
+  scare(cam) {
+    jump = { cam, t: 0 }; glitch = 0.4;
+    snd.scream(0, 1.25); snd.sting(); $('#s-game').classList.add('shake');
+    addLog('시스템', `${ROOMS[cam].cam} 신호 간섭`);
+  },
   spawned(an) { if (an.cam !== sess.room && Math.random() < 0.6) snd.cue(an.kind); },
 };
 
@@ -213,10 +222,10 @@ function resolveScan() {
   $('#scan').hidden = true; $('#btn-report').disabled = false;
   const room = ROOMS[cam];
   if (sess.report(cam, kind)) {
-    toast(`${room.cam} 이상 현상 처리됨 · 신호 +${sess.I.restore}%`, 'good'); snd.ok(); snd.static(0.3, 0.12);
+    toast(`${room.cam} 이상 현상 처리됨`, 'good'); snd.ok(); snd.static(0.3, 0.12);
     if (cam === sess.room) glitch = 1;
   } else {
-    toast(`${room.cam}에서 보고된 이상을 찾지 못했습니다 · 신호 -${sess.I.wrong}%`, 'bad'); snd.bad(); glitch = Math.max(glitch, 0.5);
+    toast(`${room.cam}에서 보고된 이상을 찾지 못했습니다`, 'bad'); snd.bad(); glitch = Math.max(glitch, 0.5);
   }
 }
 
@@ -327,15 +336,22 @@ function gameFrame(dt) {
   const ri = sess.room;
   const an = sess.anoms.get(ri);
   const gl = ghostFrame(dt, ri, an);
-  // 지켜보고 있는 인물이 한 걸음 다가올 때마다 발소리
-  if (an && an.kind === 'figure') { const st = Math.round(an.p * 20); if (an._s != null && st > an._s) snd.step(); an._s = st; }
-  if (frameDue(dt, glitch > 0.6 || gl === 'start')) feed.present(feedCtx, ROOMS[ri], an, clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: !!gl });
+  const view = (x) => (x && x.vanish != null ? null : x); // 사라진 인물은 그리지 않는다
+  if (jump) { // 튀어나온 얼굴
+    jump.t += dt;
+    const flash = $('#scare-flash');
+    if (jump.t < 0.85) {
+      flash.classList.toggle('on', jump.t < 0.5 && Math.random() < 0.6);
+      feed.present(feedCtx, ROOMS[jump.cam], { kind: 'scare', mode: 'face' }, clock, osdFor(null), { glitch: 0.15 + Math.random() * 0.45 });
+    } else { jump = null; flash.classList.remove('on'); $('#s-game').classList.remove('shake'); glitch = 1; snd.static(0.5, 0.25); }
+  }
+  if (!jump && frameDue(dt, glitch > 0.6 || gl === 'start')) feed.present(feedCtx, ROOMS[ri], view(an), clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: !!gl });
   thumbT -= dt;
   if (thumbT <= 0 && thumbs.length) {
     thumbT = 0.07;
     const i = thumbI++ % thumbs.length, r = sess.cams[i];
     const tg = ghost && ghost.type === 'thumb' && ghost.cam === r && r !== ri;
-    feed.present(thumbs[i], ROOMS[r], sess.anoms.get(r), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg });
+    feed.present(thumbs[i], ROOMS[r], view(sess.anoms.get(r)), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg });
   }
   $('#clock').textContent = hm(sess.hour);
   meterT -= dt;

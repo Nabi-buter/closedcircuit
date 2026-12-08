@@ -17,7 +17,7 @@ const H = (h, m = 0) => h + m / 60;
 // integrity: 신호 무결성(%/초). drain 평소 감소, per 이상 현상 하나당 추가 감소, restore 바른 보고 시 회복, wrong 오보 시 감소
 // events: at(시각)에 msg(메시지), sfx(소리), force(이상 현상), flicker(감시실 조명), addCam, ghost(깜짝 등장: flash|thumb|look, cam)
 // figureLimit: 인물이 카메라 앞까지 다가오는 데 걸리는 초(0이면 다가오지 않음)
-// watchMul: 그 카메라를 지켜보고 있을 때 다가오는 속도 배율(기본 2.4)
+// watchVanish: 인물을 이만큼(초, [최소,최대]) 계속 지켜보면 사라졌다가 화면 앞에 튀어나온다. scareHit: 그때 깎이는 신호 무결성(%)
 export const NIGHTS = [
   {
     n: 1, name: '첫째 밤', date: '11/14', duration: 300, grace: 24, spawn: [21, 32],
@@ -50,7 +50,7 @@ export const NIGHTS = [
   },
   {
     n: 2, name: '둘째 밤', date: '11/15', duration: 330, grace: 16, spawn: [15, 25],
-    maxActive: 6, figureLimit: 70,
+    maxActive: 6, figureLimit: 70, watchVanish: [5, 8], scareHit: 30,
     integrity: { drain: 0.07, per: 0.32, restore: 10, wrong: 10 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 2, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
@@ -61,7 +61,8 @@ export const NIGHTS = [
         '전임 근무자의 인수인계서가 아직 발견되지 않았습니다. 찾으면 관리팀에 알려주십시오.',
         '오늘부터 영상 장애가 보고되고 있습니다. 화면이 뒤집히거나 시간이 멈추면 보고하십시오.',
         '사람의 형체가 보이면 오래 두지 마십시오.',
-        '그것은 카메라 쪽으로 다가옵니다.',
+        '그것은 아무도 보지 않을 때 카메라 쪽으로 다가옵니다.',
+        '그렇다고 너무 오래 쳐다보지도 마십시오.',
       ],
     },
     events: [
@@ -81,7 +82,7 @@ export const NIGHTS = [
   },
   {
     n: 3, name: '마지막 밤', date: '11/16', duration: 360, grace: 14, spawn: [14, 23],
-    maxActive: 6, figureLimit: 66,
+    maxActive: 6, figureLimit: 66, watchVanish: [4, 7], scareHit: 34,
     integrity: { drain: 0.08, per: 0.34, restore: 10, wrong: 12 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 3, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
