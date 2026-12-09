@@ -7,7 +7,7 @@ import { Session } from './game.js';
 import { load, save } from './save.js';
 import { faceImage } from './kit.js';
 import { loadGhost, ghostReady } from './ghost.js';
-loadGhost().catch((e) => console.error(e)); // 그것의 3D 모델(제목 화면 뒤 영상에도 나온다)
+loadGhost(); // 그것의 3D 모델(제목 화면 뒤 영상에도 나온다)
 
 const $ = (s) => document.querySelector(s);
 const data = load();

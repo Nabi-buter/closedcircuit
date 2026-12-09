@@ -43,9 +43,9 @@ function materials() {
 }
 
 // 게임 시작 전에(카메라 연결 중) 한 번 불러 둔다
-let loading = null;
-export const ghostReady = () => !!base;
-export function loadGhost() { return (loading ||= load()); }
+let loading = null, settled = false;
+export const ghostReady = () => settled; // 불러오기가 끝났다(실패해도 true: 그것 없이라도 화면은 나와야 한다)
+export function loadGhost() { return (loading ||= load().catch((e) => console.error('ghost model', e)).finally(() => { settled = true; })); }
 async function load() {
   const g = await new T.GLTFLoader().loadAsync(new URL('../assets/ghost.glb', import.meta.url).href);
   poses = {};
@@ -72,8 +72,9 @@ function turn(root, bone, ax, ang) {
 
 // o.eyes: 고개를 든(가까이 온) 상태, o.tilt: 고개 꺾임, o.h: 키, o.arm: 팔을 앞으로 뻗는 정도
 export function figure(parent, o = {}) {
-  const mt = materials(), near = !!o.eyes;
   const g = new T.Group(); parent.add(g);
+  if (!base) return g; // 모델을 못 불러왔으면 빈 자리
+  const mt = materials(), near = !!o.eyes;
   g.scale.setScalar(o.h ? o.h / HEIGHT : 1);
   const m = T.cloneSkinned(base); g.add(m); // 모델은 +Z(카메라 쪽)를 바라본다
   const bones = {};
