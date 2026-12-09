@@ -4,6 +4,7 @@
 import { W, H, renderRoom, prepare } from './world.js';
 import { tex } from './tex.js';
 import { handImage, smearImage } from './kit.js';
+import { loadGhost } from './ghost.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const MAX_CACHE = 48;
@@ -46,6 +47,7 @@ export class Feed {
   // 방마다 장면 준비 → 기본 화면 굽기. onStep(i, room)으로 진행을 알린다(사이사이 화면이 멈추지 않게 한 프레임씩 쉰다)
   async preload(rooms, onStep) {
     const breath = () => new Promise((r) => requestAnimationFrame(() => r()));
+    await loadGhost(); // 그것의 3D 모델
     for (let i = 0; i < rooms.length; i++) {
       await prepare(rooms[i]); await breath();
       this.get(rooms[i], null, 0); await breath();

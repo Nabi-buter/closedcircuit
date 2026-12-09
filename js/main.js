@@ -6,6 +6,8 @@ import { Sound } from './audio.js';
 import { Session } from './game.js';
 import { load, save } from './save.js';
 import { faceImage } from './kit.js';
+import { loadGhost, ghostReady } from './ghost.js';
+loadGhost().catch((e) => console.error(e)); // 그것의 3D 모델(제목 화면 뒤 영상에도 나온다)
 
 const $ = (s) => document.querySelector(s);
 const data = load();
@@ -495,7 +497,7 @@ function titleFrame(dt) {
   if (titleNext <= 0) { titleFig = 0.22; titleNext = 14 + Math.random() * 12; }
   titleFig = Math.max(0, titleFig - dt);
   const an = titleFig > 0 ? { kind: 'figure', target: 0, p: 0.15 } : null;
-  if (frameDue(dt, false)) feed.present(titleCtx, ROOMS[0], an, clock, null, { glitch: titleFig > 0 ? 0.5 : 0 });
+  if (ghostReady() && frameDue(dt, false)) feed.present(titleCtx, ROOMS[0], an, clock, null, { glitch: titleFig > 0 ? 0.5 : 0 });
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;

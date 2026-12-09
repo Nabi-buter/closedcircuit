@@ -71,7 +71,7 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
       const f = new T.Vector3(); b.cam.getWorldDirection(f); f.y = 0; f.normalize();
       if (b.nearD == null) { // 머리가 화면 가운데 조금 아래에 오는 거리(카메라마다 높이·각도가 달라서 직접 찾는다)
         let best = 2.5, err = 9; const v = new T.Vector3(); b.cam.updateMatrixWorld();
-        for (let d = 1.2; d < 7; d += 0.05) { v.set(b.cam.position.x + f.x * d, 1.72, b.cam.position.z + f.z * d).project(b.cam); const e = Math.abs(v.y + 0.4); if (e < err) { err = e; best = d; } }
+        for (let d = 1.2; d < 7; d += 0.05) { v.set(b.cam.position.x + f.x * d, 1.62, b.cam.position.z + f.z * d).project(b.cam); const e = Math.abs(v.y + 0.4); if (e < err) { err = e; best = d; } }
         b.nearD = best;
       }
       const d = b.nearD;
