@@ -3,6 +3,7 @@
 // 2) 출력(present): 광각 왜곡 → 반전/찢김 → 노이즈 → 롤링 바 → 비네팅 → OSD
 import { W, H, renderRoom, prepare } from './world.js';
 import { tex } from './tex.js';
+import { handImage, smearImage } from './kit.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const MAX_CACHE = 48;
@@ -19,11 +20,12 @@ export class Feed {
       for (let i = 0; i < im.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
       x.putImageData(im, 0, 0); return c;
     });
+    this.zc = mk(W, H); this.zx = this.zc.getContext('2d');
     this.dim = 0;
   }
 
   // 캐시 키: 같은 모습이면 같은 키. 인물은 접근 정도를 20단계로 끊어 굽는다(조금씩 '움직인' 것처럼 보인다)
-  key(room, an, t, gl) { return this.key0(room, an, t) + (gl ? '|g' : ''); }
+  key(room, an, t, gl) { return this.key0(room, an, t) + (gl ? '|g' + gl : ''); }
   key0(room, an, t) {
     if (!an || an.kind === 'camera') return room.id;
     if (an.kind === 'light') return Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86 ? room.id : room.id + '|dark';
@@ -85,8 +87,12 @@ export class Feed {
   }
 
   present(ctx, room, an, t, osd, opt = {}) {
-    let src = this.get(room, an, t, !!opt.glimpse);
+    let src = this.get(room, an, t, opt.glimpse || false);
     if (!opt.thumb) src = this.barrel(src);
+    if (opt.zoom && opt.zoom.s > 1.001) { // 카메라가 저절로 당겨진다(디지털 줌)
+      const z = opt.zoom, sw = W / z.s, sh = H / z.s, sx = Math.min(W - sw, Math.max(0, z.x * W - sw / 2)), sy = Math.min(H - sh, Math.max(0, z.y * H - sh / 2));
+      this.zx.drawImage(src, sx, sy, sw, sh, 0, 0, W, H); src = this.zc;
+    }
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
     const cam = an && an.kind === 'camera' ? an.variant : null;
     ctx.save();
@@ -105,6 +111,13 @@ export class Feed {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // 가끔 한 줄이 옆으로 밀리는 신호 잡음
     if (!opt.thumb && Math.random() < 0.08) { const y = Math.random() * ch, h = 2 + Math.random() * 6; ctx.drawImage(ctx.canvas, 0, y, cw, h, (Math.random() - 0.5) * 16, y, cw, h); }
+    // 렌즈에 남은 피 얼룩 / 렌즈에 붙은 손(초점이 안 맞아 뿌옇다)
+    if (opt.smear > 0) { const sm = smearImage(), sx = opt.smearX ?? 0.6; ctx.globalAlpha = Math.min(1, opt.smear) * 0.7; ctx.drawImage(sm, cw * (sx - 0.22), -ch * 0.05 + (1 - Math.min(1, opt.smear)) * ch * 0.05, cw * 0.44, ch * 1.05); ctx.globalAlpha = 1; }
+    if (opt.hand) {
+      const hi = handImage(), h = opt.hand, hw = cw * 0.58 * h.s, hh = hw * (hi.height / hi.width);
+      ctx.save(); ctx.globalAlpha = h.a;
+      ctx.translate(cw * h.x, ch * (0.5 + h.y)); ctx.rotate(h.rot || 0); ctx.drawImage(hi, -hw / 2, -hh * 0.55, hw, hh); ctx.restore();
+    }
     if (this.dim) { ctx.fillStyle = `rgba(0,0,0,${this.dim})`; ctx.fillRect(0, 0, cw, ch); }
     // 노출 미세 흔들림
     if (!opt.thumb) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; ctx.fillRect(0, 0, cw, ch); }
@@ -135,7 +148,7 @@ export class Feed {
     const txt = (s, x, y, al = 'left', col = '#e6ebe0') => {
       ctx.textAlign = al; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(s, x + 2, y + 2); ctx.fillStyle = col; ctx.fillText(s, x, y);
     };
-    txt(`${room.cam}  ${room.name}`, pad, pad);
+    txt(o.label ?? `${room.cam}  ${room.name}`, pad, pad, 'left', o.label ? '#e8d8d0' : undefined);
     txt(o.date, cw - pad, pad, 'right');
     txt(o.time, cw - pad, pad + fs * 1.25, 'right');
     if (Math.floor(t * 1.4) % 2 === 0) { ctx.fillStyle = '#d23b2b'; ctx.beginPath(); ctx.arc(pad + fs * 0.4, ch - pad - fs * 0.5, fs * 0.32, 0, Math.PI * 2); ctx.fill(); }

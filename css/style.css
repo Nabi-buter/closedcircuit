@@ -202,3 +202,7 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
   body.flick #app, .cam.new { animation: none; }
   #brief-text p, #res-text p { transition: none; }
 }
+/* 정전: 방 불이 꺼진 듯 주변 UI가 어둠에 잠긴다 */
+#s-game.off .side, #s-game.off .bar, #s-game.off .status { opacity: .1; transition: opacity .08s; }
+#s-game.off .cam span { opacity: 0; }
+#s-game .side, #s-game .bar { transition: opacity .6s; }

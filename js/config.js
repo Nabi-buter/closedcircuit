@@ -15,7 +15,9 @@ const H = (h, m = 0) => h + m / 60;
 // duration: 실제 초(00:00~06:00), spawn: 다음 이상 현상까지 [최소,최대]초
 // maxActive: 동시에 방치된 이상 현상이 이 수에 닿으면 실패
 // integrity: 신호 무결성(%/초). drain 평소 감소, per 이상 현상 하나당 추가 감소, restore 바른 보고 시 회복, wrong 오보 시 감소
-// events: at(시각)에 msg(메시지), sfx(소리), force(이상 현상), flicker(감시실 조명), addCam, ghost(깜짝 등장: flash|thumb|look, cam)
+// events: at(시각)에 msg(메시지), sfx(소리), force(이상 현상), flicker(감시실 조명), addCam,
+//   ghost(깜짝 등장): flash(지금 화면에 한순간) | thumb(작은 화면에만) | look(그 카메라를 보는 순간) | sub(소리 없이 한 장면) |
+//   hand(렌즈를 내려치는 손) | blackout(정전) | self(CAM 07의 '당신'이 돌아본다) | osd(화면 글씨, text)
 // figureLimit: 인물이 카메라 앞까지 다가오는 데 걸리는 초(0이면 다가오지 않음)
 // watchVanish: 인물을 이만큼(초, [최소,최대]) 계속 지켜보면 사라졌다가 화면 앞에 튀어나온다. scareHit: 그때 깎이는 신호 무결성(%)
 export const NIGHTS = [
@@ -42,8 +44,10 @@ export const NIGHTS = [
       { at: H(1, 20), msg: ['관리팀', '지하 주차장 CAM 06 화질은 원래 좀 안 좋습니다.'] },
       { at: H(2, 50), sfx: 'knock' },
       { at: H(3, 0), msg: ['관리팀', '방금 그 소리는 배관입니다. 신경 쓰지 마세요.'] },
+      { at: H(2, 10), ghost: 'sub' },
       { at: H(3, 35), ghost: 'thumb' },
       { at: H(4, 40), sfx: 'handle' },
+      { at: H(5, 25), ghost: 'hand' },
       { at: H(4, 10), sfx: 'steps' },
       { at: H(5, 0), msg: ['관리팀', '한 시간 남았습니다. 수고 많으십니다.'] },
     ],
@@ -70,14 +74,19 @@ export const NIGHTS = [
       { at: H(1, 0), sfx: 'ring' },
       { at: H(1, 4), msg: ['발신자 불명', '거기 아직 있어요?'] },
       { at: H(1, 45), ghost: 'flash' },
+      { at: H(2, 5), ghost: 'sub' },
       { at: H(2, 20), sfx: 'steps' },
       { at: H(2, 50), ghost: 'thumb' },
+      { at: H(3, 10), ghost: 'hand' },
       { at: H(3, 25), msg: ['관리팀', '3시 33분에는 CAM 05를 보지 마세요.'] },
       { at: H(3, 33), force: { cam: 4, kind: 'figure' } },
       { at: H(4, 30), msg: ['발신자 불명', '뒤에 아무도 없죠?'] },
+      { at: H(4, 30), ghost: 'osd', text: '뒤에 아무도 없죠?' },
       { at: H(4, 31), sfx: 'whisper' },
       { at: H(4, 34), sfx: 'breath' },
-      { at: H(5, 20), flicker: 2.5 },
+      { at: H(5, 15), flicker: 1.5 },
+      { at: H(5, 22), ghost: 'blackout' },
+      { at: H(5, 24), msg: ['관리팀', '정전은 아닙니다. 건물 전기는 정상입니다.'] },
     ],
   },
   {
@@ -99,17 +108,23 @@ export const NIGHTS = [
     events: [
       { at: H(0, 5), msg: ['관리팀', '마지막 근무입니다. 끝까지 부탁드립니다.'] },
       { at: H(1, 15), ghost: 'thumb' },
+      { at: H(1, 30), ghost: 'sub' },
+      { at: H(1, 55), ghost: 'hand' },
       { at: H(1, 40), sfx: 'knock' },
       { at: H(2, 0), addCam: 6 },
       { at: H(2, 0), msg: ['시스템', '새 카메라가 연결되었습니다: CAM 07 감시실'] },
       { at: H(2, 2), msg: ['관리팀', '그 카메라는 없습니다. 보지 마세요.'] },
+      { at: H(2, 40), ghost: 'self', cam: 6 },
       { at: H(3, 10), flicker: 3 },
       { at: H(3, 40), msg: ['발신자 불명', '당신 의자 뒤에'] },
       { at: H(3, 40), ghost: 'look', cam: 6 },
       { at: H(4, 20), sfx: 'handle' },
+      { at: H(4, 52), ghost: 'osd', text: '돌아보지 마' },
       { at: H(4, 0), force: { cam: 6, kind: 'figure' } },
       { at: H(4, 45), sfx: 'steps' },
       { at: H(5, 10), ghost: 'flash' },
+      { at: H(5, 25), ghost: 'sub' },
+      { at: H(5, 40), ghost: 'blackout' },
       { at: H(5, 30), msg: ['관리팀', '교대 근무자가 출발했습니다.'] },
       { at: H(5, 55), msg: ['관리팀', '근무자님, 지금 감시실에 계신 거 맞으시죠?'] },
     ],

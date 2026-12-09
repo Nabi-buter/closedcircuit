@@ -590,6 +590,7 @@ const security = {
     R.point(0, 1.9, -3.9, { i: 1.2, color: 0xa8c0cc });
     troffer(R, root, 1.2, 2.6, -1.2, 1.2, 0.6, { i: 5, ei: 0.8, gop: 0.15 });
   },
+  self: (root) => seated(root, 0, -3.05, PI + 0.1, { turn: true }),
   objects: [
     { id: 'door', alt: true, make: (root, R, alt) => door(R, root, 2.3, 0, -1.9, -PI / 2, { window: true, open: alt ? 0.9 : 0 }) },
     { id: 'mug', miss: true, make: (root) => mug(root, 0.72, 0.74, -3.78) },

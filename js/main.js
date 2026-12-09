@@ -5,6 +5,7 @@ import { Feed } from './feed.js';
 import { Sound } from './audio.js';
 import { Session } from './game.js';
 import { load, save } from './save.js';
+import { faceImage } from './kit.js';
 
 const $ = (s) => document.querySelector(s);
 const data = load();
@@ -20,6 +21,11 @@ const frameDue = (dt, force) => { frameT += dt; if (!force && frameT < frameGap)
 let glitch = 0, scan = null, flickT = 0, dying = null, thumbs = [], thumbI = 0, thumbT = 0, meterT = 0;
 let jump = null; // 인물이 화면 앞에 튀어나오는 중: { cam, t }
 let ghost = null; // 이상 현상과 별개로 잠깐 비치는 그것: { type: flash|thumb|look, cam, t, show }
+let bo = null;      // 정전: { t, cues } 화면이 모두 꺼지고, 다시 켜지면 모든 카메라에 그것이 서 있다
+let hand = null;    // 렌즈를 내려치는 손: { cam, t }
+let smear = {};     // 카메라별 렌즈 피 얼룩: { a, x }
+let osdMsg = null;  // 화면 글씨가 잠깐 바뀐다: { text, t }
+let pending = [];   // 보고 중이면 끝날 때까지 미루는 큰 연출
 let repCam = 0, repKind = null, toastTimer = null, titleFig = 0, titleNext = 9, onNext = null;
 
 const feedCtx = $('#feed').getContext('2d');
@@ -36,6 +42,7 @@ function resetOverlays() {
   $('#btn-report').disabled = false; scan = null;
   clearTimeout(toastTimer); $('#toast').className = 'toast';
   flickT = 0; feed.dim = 0; document.body.classList.remove('flick'); ghost = null; jump = null;
+  bo = null; hand = null; smear = {}; osdMsg = null; pending = []; $('#s-game').classList.remove('off'); snd.duck(1);
   $('#s-game').classList.remove('shake'); $('#scare-flash').classList.remove('on');
   document.querySelectorAll('#cams .cam.dead').forEach((b) => b.classList.remove('dead'));
 }
@@ -138,7 +145,12 @@ const hooks = {
   win(sum) { finishNight(sum); },
   // 다른 화면에서 생긴 이상은 가끔 희미한 소리로 알려준다(어디서인지는 알려주지 않는다)
   // 깜짝 등장: flash(지금 보는 화면에 한순간), thumb(작은 화면에만 비치고 눌러 보면 없다), look(그 카메라를 보는 순간)
+  // blackout(정전), hand(렌즈를 치는 손)은 보고 중이 아닐 때 시작한다. sub(한 장면만 비치는 얼굴), osd(화면 글씨), self(돌아보는 '당신')
   ghost(e) {
+    if (e.ghost === 'blackout' || e.ghost === 'hand') { pending.push(e); return; }
+    if (e.ghost === 'osd') { osdMsg = { text: e.text, t: 2.8 }; snd.static(0.25, 0.1); return; }
+    if (e.ghost === 'sub') { ghost = { type: 'sub', cam: sess.room, t: 0.075, show: 0, wait: 0 }; return; }
+    if (e.ghost === 'self') { ghost = { type: 'self', cam: e.cam ?? 6, t: 80, show: 0, wait: 0 }; return; }
     const others = sess.cams.filter((c) => c !== sess.room && sess.anoms.get(c)?.kind !== 'figure');
     const cam = e.cam ?? (e.ghost === 'thumb' ? others[Math.floor(Math.random() * others.length)] : sess.room);
     if (cam == null) return;
@@ -175,7 +187,7 @@ function buildCams() {
 $('#cams').addEventListener('click', (e) => { const b = e.target.closest('.cam'); if (b) select(+b.dataset.i); });
 
 function select(i) {
-  if (!sess || mode !== 'play' || i < 0 || i >= sess.cams.length || i === sess.cur) return;
+  if (!sess || mode !== 'play' || bo || i < 0 || i >= sess.cams.length || i === sess.cur) return;
   sess.cur = i; glitch = 0.9; snd.switchCam();
   [...$('#cams').children].forEach((b, k) => b.classList.toggle('on', k === i));
 }
@@ -193,7 +205,7 @@ function toast(msg, cls) {
 
 // ───────── 보고
 function openReport() {
-  if (!sess || mode !== 'play' || scan) return;
+  if (!sess || mode !== 'play' || scan || bo) return;
   mode = 'report'; repCam = sess.cur; repKind = null; snd.paper();
   renderReport(); $('#m-report').hidden = false;
 }
@@ -326,7 +338,7 @@ function osdFor(an) {
 }
 function gameFrame(dt) {
   if (sess) sess.hold = mode === 'report' || !!scan;
-  if (mode === 'play' || mode === 'report') sess.update(dt);
+  if ((mode === 'play' || mode === 'report') && !bo) sess.update(dt);
   if (!sess || mode === 'result') return;
   glitch = Math.max(0, glitch - dt * 2.5);
   if (flickT > 0) { flickT -= dt; feed.dim = 0.25; if (flickT <= 0) { document.body.classList.remove('flick'); feed.dim = 0; } }
@@ -334,6 +346,15 @@ function gameFrame(dt) {
 
   if (dying) { dyingFrame(dt); return; }
 
+  // 미뤄 둔 큰 연출 시작
+  if (pending.length && mode === 'play' && !scan && !jump && !bo && !hand) {
+    const e = pending.shift();
+    if (e.ghost === 'blackout') { bo = { t: 0, cues: {} }; ghost = null; }
+    else { hand = { cam: sess.room, t: 0 }; snd.slap(); glitch = Math.max(glitch, 0.55); $('#s-game').classList.add('shake'); }
+  }
+  if (bo) { blackoutFrame(dt); return; }
+  for (const k in smear) { smear[k].a -= dt / 28; if (smear[k].a <= 0) delete smear[k]; }
+  if (osdMsg) { osdMsg.t -= dt; if (osdMsg.t <= 0) osdMsg = null; }
   const ri = sess.room;
   const an = sess.anoms.get(ri);
   const gl = ghostFrame(dt, ri, an);
@@ -344,15 +365,30 @@ function gameFrame(dt) {
     if (jump.t < 0.85) {
       flash.classList.toggle('on', jump.t < 0.5 && Math.random() < 0.6);
       feed.present(feedCtx, ROOMS[jump.cam], { kind: 'scare', mode: 'face' }, clock, osdFor(null), { glitch: 0.15 + Math.random() * 0.45 });
-    } else { jump = null; flash.classList.remove('on'); $('#s-game').classList.remove('shake'); glitch = 1; snd.static(0.5, 0.25); }
+    } else { smear[jump.cam] = { a: 1, x: 0.3 + Math.random() * 0.4 }; jump = null; flash.classList.remove('on'); $('#s-game').classList.remove('shake'); glitch = 1; snd.static(0.5, 0.25); }
   }
-  if (!jump && frameDue(dt, glitch > 0.6 || gl === 'start')) feed.present(feedCtx, ROOMS[ri], view(an), clock, osdFor(an), { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: !!gl });
+  let hv = null;
+  if (hand) { // 손바닥이 렌즈에 '쾅' 붙었다가, 떨면서 아래로 미끄러져 사라지고 피 얼룩이 남는다
+    hand.t += dt; const t = hand.t;
+    if (t > 0.18) $('#s-game').classList.remove('shake');
+    if (t > 1.05 && !hand.sq) { hand.sq = true; snd.squeak(1.3); }
+    if (t > 1.05) smear[hand.cam] = { a: Math.max(smear[hand.cam]?.a ?? 0, Math.min(1, (t - 1.05) / 1.2)), x: 0.5 };
+    if (t > 2.5 || ri !== hand.cam) hand = null;
+    else hv = { s: t < 0.12 ? 1.28 - t * 2.3 : 1, a: t < 1.05 ? 1 : Math.max(0, 1 - (t - 1.05) / 1.4), y: t < 1.05 ? (Math.random() - 0.5) * 0.008 : (t - 1.05) * 0.38, x: 0.5 + (t < 1.05 ? (Math.random() - 0.5) * 0.006 : 0), rot: -0.08 };
+  }
+  const sm = smear[ri], osd = osdFor(an);
+  if (osdMsg) osd.label = Math.random() < 0.88 ? osdMsg.text : `${ROOMS[ri].cam}  ▒▒▒`;
+  const opt = { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: gl.draw || false, hand: hv, smear: sm ? sm.a : 0, smearX: sm ? sm.x : 0 };
+  if (gl.draw === 'self' && ghost) { const k = Math.min(1, (4.5 - ghost.show) / 3.2), e = k * k * (3 - 2 * k); opt.zoom = { s: 1 + e * 1.9, x: 0.5, y: 0.46 }; }
+  if (gl.draw === 'sub') { feed.present(feedCtx, ROOMS[ri], { kind: 'scare', mode: 'face' }, clock, osd, { glitch: 0.1 }); frameT = 0; }
+  else if (!jump && frameDue(dt, glitch > 0.6 || gl.start || !!hv || !!osdMsg || gl.draw === 'self')) feed.present(feedCtx, ROOMS[ri], view(an), clock, osd, opt);
   thumbT -= dt;
   if (thumbT <= 0 && thumbs.length) {
     thumbT = 0.07;
     const i = thumbI++ % thumbs.length, r = sess.cams[i];
     const tg = ghost && ghost.type === 'thumb' && ghost.cam === r && r !== ri;
-    feed.present(thumbs[i], ROOMS[r], view(sess.anoms.get(r)), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg });
+    const ts = smear[r];
+    feed.present(thumbs[i], ROOMS[r], view(sess.anoms.get(r)), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg, smear: ts ? ts.a : 0, smearX: ts ? ts.x : 0 });
   }
   $('#clock').textContent = hm(sess.hour);
   meterT -= dt;
@@ -364,30 +400,94 @@ function gameFrame(dt) {
   }
   snd.setTension(sess.tension);
 }
-// 깜짝 등장 진행. 메인 화면에 그것을 그려야 하면 true('start'는 막 나타난 순간)를 돌려준다
+// 깜짝 등장 진행. { draw: 메인 화면에 그릴 것(true=그것 | 'self' | 'sub'), start: 막 나타난 순간 }
 function ghostFrame(dt, ri, an) {
-  if (!ghost) return false;
+  const no = { draw: false, start: false };
+  if (!ghost) return no;
   const g = ghost;
-  if (an && an.kind === 'figure' && g.cam === ri && !g.show) { g.wait += dt; if (g.wait > 6) ghost = null; return false; } // 다른 인물과 겹치지 않게
+  if (g.type === 'sub') { // 한 장면(약 0.07초)만 얼굴이 끼어든다. 소리 없이
+    if (ri !== g.cam || an?.kind === 'figure') { ghost = null; return no; }
+    g.t -= dt; if (g.t <= 0) { ghost = null; return no; }
+    return { draw: 'sub', start: false };
+  }
+  if (an && an.kind === 'figure' && g.cam === ri && !g.show) { g.wait += dt; if (g.wait > 6) ghost = null; return no; } // 다른 인물과 겹치지 않게
   if (g.type === 'thumb') {
     g.t -= dt;
-    if (ri === g.cam) { ghost = null; glitch = 0.9; snd.static(0.3, 0.2); snd.breath(); return false; } // 눌러 보면 없다. 대신 등 뒤에서 숨소리
+    if (ri === g.cam) { ghost = null; glitch = 0.9; snd.static(0.3, 0.2); snd.breath(); return no; } // 눌러 보면 없다. 대신 등 뒤에서 숨소리
     if (g.t <= 0) ghost = null;
-    return false;
+    return no;
   }
-  if (g.type === 'look' && !g.show) { // 화면을 바꾸고 잡음이 가라앉은 뒤에 보인다
-    g.t -= dt; if (g.t <= 0) { ghost = null; return false; }
-    if (ri !== g.cam) { g.delay = 0; return false; }
-    g.delay = (g.delay || 0) + dt; if (g.delay < 0.45) return false; g.show = 0.6;
+  if ((g.type === 'look' || g.type === 'self') && !g.show) { // 화면을 바꾸고 잡음이 가라앉은 뒤에 보인다
+    g.t -= dt; if (g.t <= 0) { ghost = null; return no; }
+    if (ri !== g.cam) { g.delay = 0; return no; }
+    g.delay = (g.delay || 0) + dt; if (g.delay < 0.45) return no; g.show = g.type === 'self' ? 4.5 : 0.6;
   }
   if (g.type === 'flash' && !g.show) { if (ri !== g.cam) { g.cam = ri; } g.show = g.t; }
   if (g.show > 0) {
     const first = !g.started; g.started = true; g.show -= dt;
-    if (first) { snd.glimpse(); return 'start'; }
-    if (g.show <= 0 || ri !== g.cam) { ghost = null; glitch = 1; snd.cut(); snd.static(0.4, 0.25); return false; }
-    return true;
+    const draw = g.type === 'self' ? 'self' : true;
+    if (first) { if (g.type === 'self') { snd.neck(); snd.setTension(0.9); } else snd.glimpse(); return { draw, start: true }; }
+    if (g.show <= 0 || ri !== g.cam) {
+      ghost = null; glitch = 1; snd.cut(); snd.static(0.4, 0.25);
+      if (g.type === 'self') snd.breath(); // 화면에서 사라지자 바로 등 뒤에서
+      return no;
+    }
+    return { draw, start: false };
   }
-  return false;
+  return no;
+}
+// 꺼진 모니터 유리에 비치는 얼굴(좌우 반전·흑백·흐림)을 한 번만 만들어 둔다
+let reflC = null;
+function reflectImage() {
+  if (reflC) return reflC;
+  const img = faceImage(), c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
+  x.filter = 'blur(6px) grayscale(1) contrast(1.5) brightness(1.2)'; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); x.filter = 'none';
+  return (reflC = c);
+}
+// 정전: 깜빡임 → 모든 화면이 꺼진다 → 어둠 속 등 뒤로 다가오는 발소리, 꺼진 모니터 유리에 비친 얼굴 → 전기가 돌아오면 모든 카메라에 그것이 서 있다
+function blackoutFrame(dt) {
+  bo.t += dt; const t = bo.t, game = $('#s-game'), ri = sess.room;
+  const once2 = (k, fn) => { if (!bo.cues[k]) { bo.cues[k] = true; fn(); } };
+  const black = (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, c.canvas.width, c.canvas.height); };
+  const OFF = 0.75, ON = 5.4, END = 6.9;
+  if (t < OFF) { // 형광등이 몇 번 떨린다
+    once2('a', () => { document.body.classList.add('flick'); snd.static(0.4, 0.15); });
+    once2('pd', () => setTimeout(() => snd.powerDown(), 450));
+    feed.dim = Math.random() < 0.5 ? 0.7 : 0.1;
+    if (frameDue(dt, true)) feed.present(feedCtx, ROOMS[ri], sess.anoms.get(ri), clock, osdFor(null), { glitch: 0.3 });
+    return;
+  }
+  if (t < ON) {
+    once2('off', () => { document.body.classList.remove('flick'); feed.dim = 0; game.classList.add('off'); thumbs.forEach(black); snd.cut(); });
+    once2('steps', () => setTimeout(() => snd.stepsBehind(7, 0.5), 700));
+    once2('hb', () => setTimeout(() => snd.heartbeat(), 2600));
+    once2('br', () => setTimeout(() => snd.breath(), 3900));
+    // 꺼진 화면 사이 미리 굽기(다시 켜지는 순간 끊기지 않게)
+    const k = Math.floor((t - OFF) / 0.35);
+    if (k < sess.cams.length && !bo.cues['p' + k]) { bo.cues['p' + k] = true; const r = sess.cams[k]; feed.get(ROOMS[r], sess.anoms.get(r), clock, r === ri ? 'near' : true); }
+    // 꺼진 모니터 유리: 희미한 반사광, 그리고 내 어깨 너머로 서서히 떠오르는 얼굴
+    bo.dt = (bo.dt || 0) + dt; if (bo.dt < 0.06) return; bo.dt = 0;
+    black(feedCtx);
+    const W = 1280, H = 720, gl = feedCtx.createLinearGradient(0, 0, W, H);
+    gl.addColorStop(0, 'rgba(60,66,60,.10)'); gl.addColorStop(0.45, 'rgba(20,22,20,.03)'); gl.addColorStop(1, 'rgba(40,44,40,.07)');
+    feedCtx.fillStyle = gl; feedCtx.fillRect(0, 0, W, H);
+    // 화면 앞에 앉은 내 머리와 어깨의 그림자
+    feedCtx.fillStyle = 'rgba(0,0,0,.6)'; feedCtx.beginPath(); feedCtx.ellipse(W * 0.47, H * 0.62, 120, 150, 0, 0, 7); feedCtx.fill(); feedCtx.fillRect(W * 0.2, H * 0.82, W * 0.55, H * 0.2);
+    const ra = t < 2.6 ? 0 : Math.min(1, (t - 2.6) / 2.2), wob = 0.75 + 0.25 * Math.sin(t * 9) * Math.sin(t * 3.1);
+    if (ra > 0) { const img = reflectImage(); feedCtx.globalAlpha = ra * 0.26 * wob; feedCtx.drawImage(img, W * 0.42, -H * 0.12, W * 0.62, H * 1.3); feedCtx.globalAlpha = 1; }
+    return;
+  }
+  if (t < END) { // 전기가 돌아오자 모든 화면에 그것이 서서 카메라를 올려다본다
+    once2('on', () => { game.classList.remove('off'); snd.powerUp(); snd.sting(); snd.glimpse(); glitch = 0.8; thumbT = 0; });
+    const g = Math.max(0.12, 0.8 - (t - ON) * 0.9);
+    if (frameDue(dt, true)) feed.present(feedCtx, ROOMS[ri], sess.anoms.get(ri), clock, osdFor(null), { glitch: g * (Math.random() < 0.7 ? 1 : 0.2), glimpse: 'near' });
+    thumbT -= dt;
+    if (thumbT <= 0) { thumbT = 0.06; const i = thumbI++ % thumbs.length, r = sess.cams[i]; feed.present(thumbs[i], ROOMS[r], sess.anoms.get(r), clock, null, { thumb: true, glitch: 0.2, glimpse: true }); }
+    return;
+  }
+  bo = null; glitch = 1; snd.cut(); snd.static(0.5, 0.25);
+  thumbs.forEach((c, i) => { const r = sess.cams[i]; feed.present(c, ROOMS[r], sess.anoms.get(r), clock, null, { thumb: true }); });
+  addLog('시스템', '전원 복구됨. 일부 영상 기록 손상.');
 }
 function titleFrame(dt) {
   titleNext -= dt;
@@ -434,4 +534,4 @@ window.addEventListener('blur', () => pause(true));
 applySettings(); renderTitle();
 requestAnimationFrame(frame);
 // 디버그/확장용 훅
-window.__bs = { get sess() { return sess; }, get mode() { return mode; }, ROOMS };
+window.__bs = { get sess() { return sess; }, get mode() { return mode; }, get bo() { return bo; }, ROOMS };

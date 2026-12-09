@@ -464,6 +464,41 @@ function poolMap() {
       const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(14,2,1,.95)'); g.addColorStop(0.8, 'rgba(14,2,1,.9)'); g.addColorStop(1, 'rgba(14,2,1,0)'); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
   }));
 }
+// 마른 팔다리 한 마디: 위아래 관절은 불거지고 가운데는 깡마른, 끊김 없는 한 덩어리(-y 방향으로 len)
+function limb(parent, m, len, r0, r1, seg = 14) {
+  const pts = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16, y = -t * len;
+    let r = r0 + (r1 - r0) * t;
+    r *= 0.82 + 0.3 * Math.exp(-((t - 0.04) ** 2) / 0.004) + 0.26 * Math.exp(-((t - 0.97) ** 2) / 0.003) + 0.08 * Math.sin(t * Math.PI) * (1 - t);
+    if (i === 0 || i === 16) r *= 0.35;
+    pts.push(new T.Vector2(r, y));
+  }
+  pts.reverse();
+  return mesh(parent, new T.LatheGeometry(pts, seg), m);
+}
+// 머리 조각: 구의 UV(얼굴 텍스처 좌표)에 맞춰 눈두덩을 파고 코·광대를 세우고, 벌어진 입 안을 깊게 판다
+function skull(r) {
+  const g = new T.SphereGeometry(r, 56, 42), P = g.attributes.position, U = g.attributes.uv;
+  const G = (x, y, sx, sy) => Math.exp(-((x / sx) ** 2) - ((y / sy) ** 2));
+  for (let i = 0; i < P.count; i++) {
+    const u = (U.getX(i) * 1024 - 256) / 150, v = ((1 - U.getY(i)) * 512 - 244) / 150, au = Math.abs(u);
+    if (au > 1.7) continue;
+    let d = 0;
+    d -= 0.13 * G(au - 0.42, v + 0.12, 0.24, 0.19);   // 눈구멍
+    d += 0.05 * G(au - 0.4, v + 0.42, 0.3, 0.09);     // 눈썹뼈
+    d += 0.2 * G(u, v - 0.1, 0.075, 0.22);            // 콧대
+    d += 0.12 * G(u, v - 0.27, 0.11, 0.07);           // 코끝
+    d += 0.06 * G(au - 0.56, v - 0.1, 0.14, 0.1);     // 광대
+    d -= 0.08 * G(au - 0.66, v - 0.52, 0.2, 0.28);    // 꺼진 볼
+    d -= 0.16 * G(u, v - 0.86, 0.24, 0.26);           // 벌어진 입 안
+    d += 0.03 * G(u, v - 1.25, 0.25, 0.12);           // 턱끝
+    d -= 0.05 * G(au - 1.0, v + 0.3, 0.2, 0.4);       // 관자놀이
+    P.setXYZ(i, P.getX(i) * (1 + d), P.getY(i) * (1 + d), P.getZ(i) * (1 + d));
+  }
+  g.computeVertexNormals();
+  return g;
+}
 // 정체불명의 인물. o.eyes: 고개를 든(가까이 온) 상태, o.tilt: 고개 꺾임, o.h: 키, o.arm: 팔을 앞으로 뻗는 정도
 // userData.pose에 관절을 남겨 두어 걸음마다 자세를 조금씩 바꿀 수 있다(world.js)
 export function figure(parent, o = {}) {
@@ -474,11 +509,11 @@ export function figure(parent, o = {}) {
   const dirty = M('figdirt2', { color: 0x2c1d19, rough: 0.35 }); // 피와 흙이 엉겨 번들거리는 손발
   const blood = M('figblood', { color: 0x1a0504, rough: 0.2 });
   const hairS = M('figwet', { color: 0xffffff, rough: 0.35, metal: 0.1, map: wetHair() }); hairS.alphaTest = 0.4; hairS.side = T.DoubleSide;
-  const hairSolid = M('fighairsolid', { color: 0x080605, rough: 0.5 });
+  const hairSolid = M('fighaircap', { color: 0xffffff, rough: 0.8, metal: 0.05, map: hairMap(true) }); hairSolid.alphaTest = 0.35; hairSolid.side = T.DoubleSide; // 정수리도 가닥이 보이는 젖은 머리(헬멧처럼 매끈하지 않게)
   { const pm = new T.MeshStandardMaterial({ map: poolMap(), transparent: true, depthWrite: false, roughness: 0.15, color: 0xffffff }); const pl = plane(g, pm, 0.9, 0.9, 0.02, 0.004, 0.08, -Math.PI / 2); pl.userData.noShadow = true; pl.renderOrder = 1; }
   // 다리: 찢어진 밑단 아래로 마른 정강이와 흙 묻은 맨발(발끝이 안으로)
   for (const k of [-1, 1]) {
-    capsule(b, skin, 0.028, 0.3, k * 0.075, 0.24, 0.01, 0, 0, k * 0.03); ball(b, skin, 0.034, k * 0.077, 0.4, 0.02, 1, 0.9, 1, 10);
+    const lg = grp(b, k * 0.077, 0.46, 0.015); lg.rotation.z = k * 0.03; limb(lg, skin, 0.44, 0.036, 0.024);
     const f = ball(b, dirty, 0.042, k * 0.07, 0.03, 0.06, 0.85, 0.45, 1.9, 10); f.rotation.y = -k * 0.25;
   }
   // 원피스: 밑단을 찢고 주름을 낸다
@@ -498,12 +533,11 @@ export function figure(parent, o = {}) {
   const arms = [];
   for (const k of [-1, 1]) {
     const sh = grp(b, k * 0.165, k === -1 ? 1.33 : 1.38, -0.01); sh.rotation.z = k * 0.12; sh.rotation.x = -(o.arm ?? 0) * (k === 1 ? 1 : 0.45) - 0.08;
-    cyl(sh, skin, 0.026, 0.037, 0.37, 0, -0.39, 0, 12); ball(sh, skin, 0.036, 0, -0.01, 0, 1, 1, 1, 10);
+    limb(sh, skin, 0.4, 0.036, 0.027);
     const el = grp(sh, 0, -0.39, 0); el.rotation.x = k === -1 ? 0.38 : -0.2 - (o.arm ?? 0) * 0.3; el.rotation.z = k === -1 ? -0.12 : 0; // 왼팔은 팔꿈치가 반대로 꺾여 있다
-    ball(el, skin, 0.027, 0, 0, 0, 1, 1.1, 1, 10);
-    cyl(el, skin, 0.017, 0.027, 0.37, 0, -0.38, 0, 12);
+    limb(el, skin, 0.4, 0.026, 0.018);
     const hd = grp(el, 0, -0.39, 0.0); hd.rotation.x = 0.25; hd.rotation.y = k * 0.4;
-    ball(hd, skin, 0.02, 0, 0, 0, 1, 1, 0.8, 8); ball(hd, dirty, 0.03, 0, -0.035, 0, 0.55, 1.4, 0.4, 10);
+    ball(hd, dirty, 0.03, 0, -0.035, 0, 0.55, 1.4, 0.4, 10);
     for (let f = 0; f < 5; f++) {
       const fg = grp(hd, (f - 2) * 0.011, -0.075, f === 0 ? 0.015 : 0); fg.rotation.z = (f - 2) * 0.09; fg.rotation.x = 0.3 + f * 0.07;
       capsule(fg, dirty, 0.006, f === 0 ? 0.06 : 0.15, 0, -0.08, 0); ball(fg, dirty, 0.0075, 0, -0.08, 0, 1, 1, 1, 6);
@@ -515,8 +549,7 @@ export function figure(parent, o = {}) {
   // 머리: 멀리 있을 때는 목이 꺾인 듯 앞으로 떨구고, 가까이 오면 고개를 옆으로 꺾은 채 카메라를 올려다본다
   const head = grp(neck, 0, 0.21, 0.02); head.rotation.z = (o.tilt ?? 0) + (o.eyes ? 0.42 : 0.25); head.rotation.x = o.eyes ? -0.42 : 0.6;
   const fm = new T.MeshStandardMaterial({ map: faceMap(), roughness: 0.45, color: 0xd0cfc6, emissive: 0xffffff, emissiveMap: faceMap(), emissiveIntensity: o.eyes ? 0.09 : 0.04 });
-  ball(head, fm, 0.1, 0, 0.1, 0, 0.8, 1.22, 0.95, 40);
-  ball(head, skin, 0.015, 0, 0.088, 0.09, 0.8, 1.7, 1.1, 12);
+  mesh(head, skull(0.1), fm, 0, 0.1, 0).scale.set(0.8, 1.22, 0.95);
   const cap = mesh(head, new T.SphereGeometry(0.107, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.38), hairSolid, 0, 0.105, -0.008); cap.scale.set(0.86, 1.22, 1.0);
   const nape = mesh(head, new T.SphereGeometry(0.109, 20, 14, Math.PI * 0.75, Math.PI * 1.5, 0, Math.PI * 0.78), hairSolid, 0, 0.1, -0.012); nape.scale.set(0.9, 1.2, 1.02);
   // 머리카락: 정수리에서 어깨 아래까지 덮어 내리는 한 겹(몸 기준으로 곧게 늘어진다). 멀리 있을 때는 얼굴까지 덮고,
@@ -525,15 +558,15 @@ export function figure(parent, o = {}) {
   const hc = b.worldToLocal(head.localToWorld(new T.Vector3(0, 0.1, 0)));
   // 안쪽 머리 덩어리(정수리~귀 아래, 빈틈으로 뒤가 비치지 않게)
   const prof = [[0.015, 0.125], [0.085, 0.095], [0.108, 0.03], [0.108, -0.05], [0.1, -0.1]].map(([r, y]) => new T.Vector2(r, y));
-  const inner = mesh(b, o.eyes ? new T.LatheGeometry(prof, 24, Math.PI * 0.5, Math.PI) : new T.LatheGeometry(prof, 24), M('fighairin', { color: 0x070605, rough: 0.7, side: T.DoubleSide }), hc.x, hc.y, hc.z);
+  const inner = mesh(b, o.eyes ? new T.LatheGeometry(prof, 24, Math.PI * 0.5, Math.PI) : new T.LatheGeometry(prof, 24), M('fighairin', { color: 0x050404, rough: 0.95, side: T.DoubleSide }), hc.x, hc.y, hc.z);
   inner.userData.noShadow = true;
   // 젖어 뭉친 머리 다발들: 머리 둘레에서 곧게 늘어지고 길이가 제각각이다
   let rs = o.eyes ? 5 : 3; const rr = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
   const N = 44;
   for (let i = 0; i < N; i++) {
     const phi = (i / N) * Math.PI * 2 + (rr() - 0.5) * 0.1, front = Math.cos(phi);
-    if (o.eyes && front > 0.62) continue; // 고개를 들면 얼굴 앞이 갈라진다
-    const L = (front > 0.5 ? 0.55 : 0.6) + rr() * 0.4, wd = 0.04 + rr() * 0.03;
+    if (o.eyes && front > 0.8) continue; // 고개를 들면 얼굴 앞이 갈라진다
+    const L = (front > 0.5 ? 0.55 : 0.6) + rr() * 0.4, wd = (front > 0.5 ? 0.022 : 0.04) + rr() * 0.03 * (front > 0.5 ? 0.4 : 1);
     const mat = M('figclump' + (i % 6), { color: 0x9a9a9a, rough: 0.72, map: clumpTex(i % 6), side: T.DoubleSide }); mat.alphaTest = 0.45;
     const geo = new T.PlaneGeometry(wd, L); geo.translate(0, -L / 2, 0);
     const rad = 0.105 + rr() * 0.02;
@@ -542,7 +575,6 @@ export function figure(parent, o = {}) {
     m.userData.noShadow = true;
   }
   if (o.eyes) {
-    for (const [x, rz, L] of [[0.034, -0.1, 0.46]]) { const st = mesh(head, new T.PlaneGeometry(0.016, L), M('figclump0', {}), x, 0.13 - L / 2, 0.1, 0.12, 0.05, rz); st.userData.noShadow = true; }
     const gl = M('figglint3', { color: 0x000000, emissive: 0xf2f6ee, ei: 0.9 }); // 적외선 조명에 비친 눈
     for (const k of [-1, 1]) ball(head, gl, 0.0028, k * 0.033, 0.124, 0.092, 1, 0.8, 0.5, 8);
   }
@@ -559,8 +591,8 @@ export function posture(g, n) {
   P.b.rotation.z = P.base.bz + h(7) * 0.05;
 }
 // 점프 스케어용 얼굴 판: 렌즈 바로 앞에서 보이는 얼굴과 머리카락을 한 장으로 그린다(장면 조명·색보정·노이즈는 그대로 받는다)
-export function facePlate(parent) {
-  const t = plateT ||= ctex(512, 720, (c, w, h) => {
+function plateTex() {
+  return plateT ||= ctex(512, 720, (c, w, h) => {
     let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const fx = 262, fy = 352, rx = 168, ry = 250, rot = -0.1;
     c.lineCap = 'round';
@@ -606,13 +638,79 @@ export function facePlate(parent) {
     for (let i = 0; i < 5; i++) strand(fx + (r() - 0.3) * rx * 0.8, fy - ry * 0.7 + r() * 60, 200 + r() * 260, 0.8 + r() * 1.6, (r() - 0.5) * 0.8, 0.9);
     c.restore();
   });
+}
+export const faceImage = () => plateTex().image;
+// 렌즈에 '쾅' 하고 붙는 손: 유리에 눌린 손바닥·손가락 끝만 적외선에 하얗게 뜨고, 나머지는 회색으로 가라앉는다.
+// 비정상적으로 긴 손가락, 손끝과 손금에 엉긴 검붉은 피. 초점이 맞지 않게 미리 흐려 둔다
+let handC = null, smearC = null;
+export function handImage() {
+  if (handC) return handC;
+  const w = 560, h = 760, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  let s = 77; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  // 손가락: [시작 x, 시작 y, 각도, 길이, 굵기]
+  const F = [[188, 330, -0.42, 300, 46], [238, 300, -0.13, 380, 50], [292, 296, 0.04, 400, 50], [344, 310, 0.2, 360, 46], [400, 450, 0.95, 230, 54]];
+  const tipOf = ([fx, fy, an, L]) => [fx + Math.sin(an) * L, fy - Math.cos(an) * L];
+  const sil = (g, grow = 0) => {
+    g.beginPath(); // 손바닥: 손가락 뿌리 쪽이 넓고 손목 쪽으로 좁아진다
+    g.moveTo(160 - grow, 340); g.bezierCurveTo(150 - grow, 470, 170 - grow, 610, 230, 700 + grow); g.lineTo(350, 700 + grow);
+    g.bezierCurveTo(420 + grow, 610, 430 + grow, 470, 380 + grow, 320); g.bezierCurveTo(330, 280, 220, 280, 160 - grow, 340); g.fill();
+    g.lineCap = 'round';
+    for (const f of F) { // 마디마다 불거졌다 가늘어지는 손가락
+      const [fx, fy, an, L, wd] = f, n = 24;
+      for (let i = 0; i < n; i++) {
+        const t = i / n, t2 = (i + 1) / n, kn = 1 + 0.12 * (Math.exp(-((t - 0.38) ** 2) / 0.002) + Math.exp(-((t - 0.68) ** 2) / 0.002));
+        g.lineWidth = (wd * (1 - t * 0.32) * kn) + grow * 2;
+        g.beginPath(); g.moveTo(fx + Math.sin(an + t * 0.05) * L * t, fy - Math.cos(an) * L * t); g.lineTo(fx + Math.sin(an + t2 * 0.05) * L * t2, fy - Math.cos(an) * L * t2); g.stroke();
+      }
+    }
+  };
+  x.fillStyle = x.strokeStyle = 'rgba(90,95,88,.55)'; sil(x, 14);                       // 유리에서 떨어진 손 가장자리의 뿌연 그림자
+  x.fillStyle = x.strokeStyle = '#8c9187'; sil(x);
+  x.globalCompositeOperation = 'source-atop';
+  const pad = (px, py, rx, ry, a) => { x.save(); x.translate(px, py); x.scale(1, ry / rx); const g = x.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, `rgba(236,238,228,${a})`); g.addColorStop(0.6, `rgba(225,228,216,${a * 0.7})`); g.addColorStop(1, 'rgba(225,228,216,0)'); x.fillStyle = g; x.fillRect(-rx, -rx, rx * 2, rx * 2); x.restore(); };
+  pad(290, 600, 120, 90, 0.95); pad(200, 470, 60, 80, 0.7); pad(390, 470, 55, 90, 0.75); pad(290, 380, 120, 50, 0.8); // 손바닥 두덩
+  for (const f of F) { const [tx, ty] = tipOf(f); pad(tx, ty + 22, 30, 44, 1); const [fx, fy, an, L] = f; for (const t of [0.52, 0.8]) pad(fx + Math.sin(an) * L * t, fy - Math.cos(an) * L * t, 22, 26, 0.55); }
+  x.strokeStyle = 'rgba(50,48,44,.6)'; x.lineCap = 'round'; // 손금·마디 주름
+  for (const [a1, b1, c1, d1, e1, f1] of [[170, 420, 290, 470, 390, 400], [175, 480, 270, 540, 350, 520], [300, 690, 260, 560, 250, 400]]) { x.lineWidth = 3 + r() * 2; x.beginPath(); x.moveTo(a1, b1); x.quadraticCurveTo(c1, d1, e1, f1); x.stroke(); }
+  for (const [fx, fy, an, L] of F) for (const t of [0.38, 0.68]) { const cx = fx + Math.sin(an) * L * t, cy = fy - Math.cos(an) * L * t; x.lineWidth = 2.5; for (let k = -1; k <= 1; k++) { x.beginPath(); x.moveTo(cx - 15, cy + k * 5); x.lineTo(cx + 15, cy + k * 5 - 2); x.stroke(); } }
+  // 피: 손끝에서 아래로 끌린 자국, 손바닥에 엉긴 덩어리(채도 낮은 검붉은 색)
+  const bc = () => `rgba(${34 + r() * 10},${14 + r() * 5},${11 + r() * 4},`;
+  for (const f of F) {
+    const [tx, ty] = tipOf(f); let px = tx + (r() - 0.5) * 8, py = ty + 10; const L = 60 + r() * 160;
+    x.strokeStyle = bc() + '.9)'; x.lineWidth = 16 + r() * 10; x.beginPath(); x.moveTo(px, py);
+    for (let yy = 0; yy < L; yy += 10) { px += (r() - 0.5) * 4; py += 10; x.lineTo(px, py); } x.stroke();
+  }
+  for (let i = 0; i < 9; i++) { const px = 200 + r() * 180, py = 420 + r() * 230, rad = 18 + r() * 40; x.save(); x.translate(px, py); x.rotate(r() * 3); x.scale(1, 0.4 + r() * 0.8); const g = x.createRadialGradient(0, 0, 0, 0, 0, rad); g.addColorStop(0, bc() + '.85)'); g.addColorStop(0.5, bc() + '.6)'); g.addColorStop(1, bc() + '0)'); x.fillStyle = g; x.fillRect(-rad, -rad, rad * 2, rad * 2); x.restore(); }
+  for (let i = 0; i < 7; i++) { let px = 210 + r() * 160, py = 480 + r() * 120; x.strokeStyle = bc() + '.8)'; x.lineWidth = 4 + r() * 7; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 16; k++) { px += (r() - 0.5) * 3; py += 9; x.lineTo(px, py); } x.stroke(); }
+  // 초점 밖: 한 번만 흐리게 구워 둔다
+  const out = document.createElement('canvas'); out.width = w; out.height = h; const o = out.getContext('2d');
+  o.filter = 'blur(5px)'; o.drawImage(c, 0, 0); o.filter = 'none';
+  return (handC = out);
+}
+// 손이 미끄러져 내려가며 남긴 피 얼룩(렌즈에 한동안 남는다)
+export function smearImage() {
+  if (smearC) return smearC;
+  const c = document.createElement('canvas'); c.width = 520; c.height = 900; const x = c.getContext('2d');
+  let s = 91; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  x.filter = 'blur(4px)'; x.lineCap = 'round';
+  for (const [u, wd] of [[-0.42, 34], [-0.17, 40], [0.08, 40], [0.32, 36]]) {
+    let px = 260 + u * 300, py = 80 + r() * 40; const end = 560 + r() * 280;
+    while (py < end) { const t = py / end; x.strokeStyle = `rgba(40,18,14,${0.7 * (1 - t * 0.6)})`; x.lineWidth = wd * (1 - t * 0.5); x.beginPath(); x.moveTo(px, py); px += (r() - 0.5) * 5; py += 12; x.lineTo(px, py); x.stroke(); }
+  }
+  const g = x.createRadialGradient(260, 380, 20, 260, 380, 190); g.addColorStop(0, 'rgba(40,18,14,.45)'); g.addColorStop(1, 'rgba(40,18,14,0)'); x.fillStyle = g; x.fillRect(0, 0, 520, 900);
+  x.filter = 'none';
+  for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(36,16,12,${0.45 + r() * 0.4})`; x.beginPath(); x.arc(r() * 520, 200 + r() * 650, 2 + r() * 7, 0, 7); x.fill(); }
+  return (smearC = c);
+}
+export function facePlate(parent) {
+  const t = plateTex();
   const m = new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.04, roughness: 0.7, depthWrite: false });
   const p = plane(parent, m, 0.4, 0.5625, 0, 0, 0); p.userData.noShadow = true; p.visible = false; p.renderOrder = 10;
   return p;
 }
 
 // 앉아 있는 사람(뒷모습): 감시실의 '당신'
-export function seated(parent, x, z, ry = 0) {
+export function seated(parent, x, z, ry = 0, o = {}) {
   const g = grp(parent, x, 0, z, ry), cloth = M('jacket', { color: 0x23262a, rough: 0.95, tex: 'fabric', bump: 0.5 });
   const pants = M('pants', { color: 0x1a1b1d, rough: 1, tex: 'fabric' }), skin = M('skin', { color: 0x8a7462, rough: 0.6 });
   for (const k of [-1, 1]) {
@@ -625,8 +723,18 @@ export function seated(parent, x, z, ry = 0) {
     capsule(g, cloth, 0.05, 0.26, k * 0.22, 0.8, 0.22, 1.35, 0, 0);
   }
   cyl(g, skin, 0.05, 0.055, 0.1, 0, 1.2, 0);
-  ball(g, skin, 0.1, 0, 1.36, 0.01, 0.92, 1.15, 1);
-  ball(g, M('hair', { color: 0x111010, rough: 0.9 }), 0.106, 0, 1.39, -0.01, 0.96, 1.1, 1);
+  const hair = M('hair', { color: 0x111010, rough: 0.9 });
+  if (o.turn) { // 몸은 그대로 앉은 채 목만 뒤로 돌아가, 새까만 눈으로 카메라를 올려다본다
+    const h = grp(g, 0, 1.36, 0.01); h.rotation.set(-0.35, Math.PI, 0.32);
+    const fm = new T.MeshStandardMaterial({ map: faceMap(), roughness: 0.5, color: 0xb8b2a6, emissive: 0xffffff, emissiveMap: faceMap(), emissiveIntensity: 0.32 }); // 어둠 속에서 얼굴만 하얗게 뜬다
+    mesh(h, skull(0.1), fm, 0, 0, 0).scale.set(0.92, 1.15, 1);
+    const cap = mesh(h, new T.SphereGeometry(0.106, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.36), hair, 0, 0.03, -0.01); cap.scale.set(0.96, 1.1, 1);
+    const nape = mesh(h, new T.SphereGeometry(0.108, 20, 14, Math.PI * 0.8, Math.PI * 1.4, 0, Math.PI * 0.7), hair, 0, 0.02, -0.01); nape.scale.set(0.96, 1.1, 1);
+    for (const k of [-1, 1]) cyl(g, skin, 0.008, 0.01, 0.1, k * 0.025, 1.2, -0.03, 6); // 비틀린 목 힘줄
+  } else {
+    ball(g, skin, 0.1, 0, 1.36, 0.01, 0.92, 1.15, 1);
+    ball(g, hair, 0.106, 0, 1.39, -0.01, 0.96, 1.1, 1);
+  }
   return g;
 }
 

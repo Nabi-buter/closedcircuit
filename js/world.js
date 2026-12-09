@@ -28,6 +28,7 @@ function build(room) {
   for (const e of room.extras) { const g = e.make(root, R); g.visible = false; extras.set(e.id, g); }
   // 잠깐 비치는 그것(이상 현상과 별개)
   const ghost = figure(root, { eyes: true, tilt: 0.2 }); ghost.visible = false;
+  const self = room.self ? room.self(root) : null; if (self) self.visible = false; // 고개가 돌아간 '당신'
   const figs = room.figures.map((f) => [figure(root, { tilt: f.tilt, h: f.h }), figure(root, { tilt: f.tilt, h: f.h, eyes: true, arm: f.arm })]);
   figs.flat().forEach((g) => (g.visible = false));
   // 점프 스케어 때만 켜는 렌즈 옆 보조광(적외선 조명처럼): 얼굴이 어둠에 묻히지 않게
@@ -36,7 +37,7 @@ function build(room) {
   root.traverse((m) => { if (m.isMesh && !m.userData.noShadow) { m.castShadow = true; m.receiveShadow = true; } });
   const v = room.view, cam = new T.PerspectiveCamera(v.fov ?? 60, W / H, 0.05, 90);
   cam.position.set(...v.pos); cam.lookAt(new T.Vector3(...v.look));
-  return { scene, R, objs, extras, figs, ghost, cam, scareLight, plate };
+  return { scene, R, objs, extras, figs, ghost, self, cam, scareLight, plate };
 }
 
 // 굽기: 장면을 찍어 2D 캔버스(c)에 옮긴다
@@ -61,9 +62,20 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
     posture(g, Math.round(p * 20) + an.target * 7);
     g.visible = true;
   }
-  b.ghost.visible = false;
-  if (glimpse && room.glimpse) { // 지정된 자리에 서서 카메라를 올려다본다
-    const [x, z] = room.glimpse, g = b.ghost;
+  b.ghost.visible = false; if (b.self) b.self.visible = false;
+  if (glimpse === 'self' && b.self) { b.self.visible = true; const y = b.objs.get('you'); if (y) y[0].visible = false; }
+  else if (glimpse && room.glimpse) { // 지정된 자리에 서서 카메라를 올려다본다('near'면 카메라 바로 앞에)
+    let [x, z] = room.glimpse; const g = b.ghost;
+    if (glimpse === 'near') {
+      const f = new T.Vector3(); b.cam.getWorldDirection(f); f.y = 0; f.normalize();
+      if (b.nearD == null) { // 머리가 화면 가운데 조금 아래에 오는 거리(카메라마다 높이·각도가 달라서 직접 찾는다)
+        let best = 2.5, err = 9; const v = new T.Vector3(); b.cam.updateMatrixWorld();
+        for (let d = 1.2; d < 7; d += 0.05) { v.set(b.cam.position.x + f.x * d, 1.72, b.cam.position.z + f.z * d).project(b.cam); const e = Math.abs(v.y + 0.4); if (e < err) { err = e; best = d; } }
+        b.nearD = best;
+      }
+      const d = b.nearD;
+      x = b.cam.position.x + f.x * d; z = b.cam.position.z + f.z * d;
+    }
     g.position.set(x, room.ground ? room.ground(x, z) : 0, z);
     g.rotation.y = Math.atan2(b.cam.position.x - x, b.cam.position.z - z);
     posture(g, 3); g.visible = true;

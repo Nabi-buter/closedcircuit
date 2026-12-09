@@ -26,7 +26,8 @@ export class Sound {
   }
 
   ambient() {
-    const ac = this.ac;
+    const ac = this.ac, M = this.master;
+    this.amb = ac.createGain(); this.amb.connect(M); this.master = this.amb; // 정전 때 한꺼번에 끊을 수 있게 방 소리는 따로 묶는다
     const room = ac.createBufferSource(); room.buffer = this.bb; room.loop = true;
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
     const g = ac.createGain(); g.gain.value = 0.55; room.connect(lp).connect(g).connect(this.master); room.start();
@@ -37,7 +38,10 @@ export class Sound {
     this.tg = ac.createGain(); this.tg.gain.value = 0;
     const tl = ac.createBiquadFilter(); tl.type = 'lowpass'; tl.frequency.value = 360; tl.connect(this.tg).connect(this.master);
     for (const f of [55, 55.7, 77.8]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(tl); o.start(); }
+    this.master = M;
   }
+  // 방 소리(형광등 웅웅거림·환기)를 줄이거나 되살린다
+  duck(v, tc = 0.05) { if (this.amb) this.amb.gain.setTargetAtTime(v, this.ac.currentTime, tc); }
 
   setVol(v) { this.vol = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ac.currentTime, 0.05); }
   setTension(x) { this.tension = x; if (this.tg) this.tg.gain.setTargetAtTime(x * x * 0.08, this.ac.currentTime, 0.8); }
@@ -202,6 +206,55 @@ export class Sound {
     // 갈라지는 숨소리(높은 대역)
     const s = ac.createBufferSource(); s.buffer = this.nb; const nh = ac.createBiquadFilter(); nh.type = 'highpass'; nh.frequency.value = 2500;
     const ng = ac.createGain(); ng.gain.value = 0.7; s.connect(nh).connect(ng).connect(bus); s.start(t, Math.random()); s.stop(t + dur);
+  }
+  // 정전: 형광등 안정기가 '퉁' 하고 꺼지며 웅웅거림이 아래로 꺼져 내려간다
+  powerDown() {
+    if (!this.ac) return;
+    this.noise(0.08, { type: 'lowpass', f: 200, q: 1, peak: 0.5, rev: 0.4 });
+    this.tone(120, 0.9, { type: 'sawtooth', peak: 0.08, slide: 30, lp: 500, a: 0.005 });
+    this.tone(60, 1.2, { peak: 0.12, slide: 22 });
+    this.noise(0.3, { f: 5000, q: 1, peak: 0.05, f2: 800 });
+    this.duck(0, 0.15);
+  }
+  // 전기가 돌아온다: 릴레이 '철컥' → 안정기가 떨며 켜지고 방 소리가 되살아난다
+  powerUp() {
+    if (!this.ac) return;
+    this.noise(0.04, { type: 'lowpass', f: 260, q: 1, peak: 0.45, rev: 0.3 }); this.noise(0.02, { f: 3000, q: 3, peak: 0.12 });
+    for (let i = 0; i < 4; i++) this.tone(120, 0.06, { type: 'sawtooth', peak: 0.05, at: 0.08 + i * 0.09 + Math.random() * 0.04, lp: 900 });
+    this.tone(40, 0.6, { peak: 0.1, slide: 60, at: 0.1, a: 0.2 });
+    this.ac && this.amb.gain.setTargetAtTime(1, this.ac.currentTime + 0.4, 0.3);
+  }
+  // 손바닥이 렌즈를 '쾅' 친다: 둔탁한 충격 + 젖은 살갗 소리 + 플라스틱 하우징 울림
+  slap() {
+    this.noise(0.12, { type: 'lowpass', f: 220, q: 1.2, peak: 0.9 });
+    this.tone(70, 0.35, { peak: 0.5, slide: 38, a: 0.002 });
+    this.noise(0.07, { f: 1400, q: 1.2, peak: 0.35, a: 0.002 });
+    this.noise(0.25, { f: 900, q: 6, peak: 0.08, at: 0.01, rev: 0.4 });
+  }
+  // 손이 렌즈를 긁으며 미끄러져 내려간다
+  squeak(dur = 1.2) {
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(700, t); o.frequency.linearRampToValueAtTime(520, t + dur * 0.4); o.frequency.linearRampToValueAtTime(820, t + dur);
+    const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 2200; fl.Q.value = 5; o.connect(fl);
+    this.out(fl, t, 0.1, 0.03, dur); o.start(t); o.stop(t + dur + 0.1);
+    this.noise(dur, { f: 1800, q: 2, peak: 0.04, a: 0.1 });
+  }
+  // 어둠 속, 등 뒤에서 다가오는 맨발 발소리(잔향 없이 점점 가깝게, 마지막 한 걸음은 바로 뒤)
+  stepsBehind(n = 6, gap = 0.55) {
+    for (let i = 0; i < n; i++) {
+      const at = i * gap * (1 - i * 0.04), p = 0.05 + (i / (n - 1)) * 0.28;
+      this.noise(0.07, { type: 'lowpass', f: 320, q: 1, peak: p, at, rev: 0.12 * (1 - i / n) });
+      this.noise(0.04, { f: 1500, q: 1.5, peak: p * 0.25, at: at + 0.02 });
+    }
+  }
+  // 목이 돌아가는 소리: 뼈가 뚝뚝 꺾이고 낮게 그르렁거린다
+  neck() {
+    for (let i = 0; i < 5; i++) this.noise(0.015, { f: 1800 + Math.random() * 1500, q: 3, peak: 0.25, at: i * 0.07 + Math.random() * 0.03 });
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime + 0.3;
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(70, t + 1.6);
+    const lfo = ac.createOscillator(); lfo.frequency.value = 23; const lg = ac.createGain(); lg.gain.value = 18; lfo.connect(lg).connect(o.frequency);
+    const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 600; fl.Q.value = 2; o.connect(fl);
+    this.out(fl, t, 0.3, 0.12, 1.4, 0.2); o.start(t); lfo.start(t); o.stop(t + 1.8); lfo.stop(t + 1.8);
   }
   play(id) { if (typeof this[id] === 'function') this[id](); }
 }
