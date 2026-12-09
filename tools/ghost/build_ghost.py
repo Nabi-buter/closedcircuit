@@ -307,22 +307,64 @@ for bi in BRANCH:
     col = mixc(col, (0.35, 0.08, 0.07), sstep(0.005, 0.0015, db) * con * 0.5)
     col = mixc(col, (0.1, 0.01, 0.01), sstep(0.0018, 0.0004, db) * con)
 # 피: 눈(아래 눈꺼풀)에서, 깨진 틈에서, 입에서 흘러내린다
-blood = np.zeros_like(lum)
-for s, k in (('L', 1), ('R', -1)):
+# 피: 실제로 살갗을 타고 흐르게 한다. 출발점에서 중력 방향(살갗에 붙은 성분)으로 한 걸음씩 내려가며
+#     코·입술·턱 굴곡을 따라 휘고, 가늘어지다 끝에 방울이 맺히고, 가끔 갈래가 난다. 마른 가장자리는 더 검다
+from scipy.spatial import cKDTree
+skin_tree = BVHTree.FromPolygons([v.co for v in body.data.vertices], [p.vertices[:] for p in body.data.polygons])
+def flow(start, L, w0, seed, branch=True):
+    r = np.random.default_rng(seed); out = []   # (점, 굵기, 법선)
+    hit = skin_tree.find_nearest(Vector(start))
+    if hit[0] is None: return out
+    p, n = hit[0], hit[1]; prev = Vector((0, 0, -1)); d = 0.0; step = 0.0012; w = w0
+    side = Vector((r.normal(), 0, 0)).normalized() if r.random() < 0.5 else Vector((1, 0, 0))
+    while d < L:
+        g = Vector((0, 0, -1)); t = g - n * g.dot(n)
+        if t.length < 0.25: break                       # 아래를 향한 면(턱 밑 등): 떨어져 나간다
+        t.normalize()
+        wob = n.cross(t) * float(r.normal(0, 0.35))
+        dirv = (t + prev * 0.9 + wob).normalized(); prev = dirv
+        q = p + dirv * step; h = skin_tree.find_nearest(q)
+        if h[0] is None: break
+        p, n = h[0] + h[1] * 0.0001, h[1]; d += step
+        k = d / L
+        w = w0 * (1 - 0.55 * k) * (0.75 + 0.5 * float(np.sin(d * 140 + seed) * 0.5 + 0.5))
+        out.append((np.array(p), w, np.array(n)))
+        if branch and r.random() < 0.012 and k < 0.7:    # 갈래
+            out += flow(tuple(p), L * (1 - k) * r.uniform(0.3, 0.6), w * 0.55, seed * 7 + int(d * 1e4), False)
+    if out:   # 끝에 맺힌 방울
+        pe, we, ne = out[-1]; out.append((pe, we * 1.9, ne))
+    return out
+rngb = np.random.default_rng(17); pts = []
+def add_flow(start, L, w, seed): pts.extend(flow(tuple(np.asarray(start, float)), L, w * 1.3, seed))
+for s, k in (('L', 1), ('R', -1)):   # 피눈물: 아래 눈꺼풀에서 굵게 두세 줄기
     e = EYE[s]
-    st = [np.array([e.x + k * dx, e.y - 0.004, e.z - 0.009]) for dx in (-0.002, 0.008)]
-    blood = np.maximum(blood, streaks(pos, nrm, st, 20 + k, (0.08, 0.17), 0.0048))
-for s, k in (('L', 1), ('R', -1)):   # 눈 밑에서 볼로 번진 피(닦아낸 듯 얼룩진)
-    e = np.array(EYE[s]); q_ = (P_ - e) * [1, 1, 1]; q_[..., 2] = np.clip(q_[..., 2], -9, 0) * 0.45 + np.clip(q_[..., 2], 0, 9) * 2.5
-    blood = np.maximum(blood, sstep(0.026, 0.012, np.linalg.norm(q_, axis=-1) + 0.01 * fbm(pos, 40, 3, 60 + k)) * 0.75 * (nrm[..., 1] < 0.3))
-cst = [np.array([HC.x + math.sin(th) * HR, HC.y - math.cos(th) * HR, EZ + zz]) for th, zz in CRACK[4::40]]
-cst.append(np.array([HC.x + math.sin(CRATER[0]) * HR, HC.y - math.cos(CRATER[0]) * HR, EZ + CRATER[1] - 0.01]))
-blood = np.maximum(blood, streaks(pos, nrm, cst, 30, (0.06, 0.2), 0.0042))
-ms = [np.array([MOUTH.x + dx, MOUTH.y + 0.004, MOUTH.z - 0.014]) for dx in (-0.018, -0.009, 0.0, 0.006, 0.016)]
-blood = np.maximum(blood, streaks(pos, nrm, ms, 40, (0.07, 0.26), 0.0042))
+    for j, dx in enumerate((-0.004, 0.003, 0.009)):
+        add_flow((e.x + k * dx, e.y - 0.006, e.z - 0.008), rngb.uniform(0.07, 0.15) * (0.6 if j == 2 else 1), 0.0026 if j < 2 else 0.0016, 100 + j * 10 + k)
+for j, (th, zz) in enumerate(CRACK[6::30]):   # 깨진 틈에서
+    add_flow((HC.x + math.sin(th) * (HR + 0.01), HC.y - math.cos(th) * (HR + 0.01), EZ + zz - 0.002), rngb.uniform(0.05, 0.13), 0.0022, 200 + j)
+add_flow((HC.x + math.sin(CRATER[0]) * (HR + 0.01), HC.y - math.cos(CRATER[0]) * (HR + 0.01), EZ + CRATER[1] - 0.012), 0.16, 0.0032, 250)
+for j, dx in enumerate((-0.019, -0.011, -0.003, 0.005, 0.013, 0.02)):   # 입: 아랫입술과 입꼬리에서 턱과 목으로
+    add_flow((MOUTH.x + dx, MOUTH.y + 0.006, MOUTH.z - 0.012 - abs(dx) * 0.2), rngb.uniform(0.08, 0.24), rngb.uniform(0.0018, 0.0034), 300 + j)
+add_flow((-0.006, MOUTH.y - 0.004, MOUTH.z + 0.022), 0.05, 0.0016, 400)   # 콧구멍
+PP = np.array([q[0] for q in pts]); PW = np.array([q[1] for q in pts]); PN = np.array([q[2] for q in pts])
+tree_b = cKDTree(PP)
+blood = np.zeros_like(lum); rim = np.zeros_like(lum)
+cand = np.nonzero(((np.linalg.norm(P_ - np.array(HC), axis=-1) < 0.2) | (P_[..., 2] > NECK.head_local.z - 0.2)).ravel())[0]
+dd, ii = tree_b.query(P_.reshape(-1, 3)[cand], distance_upper_bound=0.008)
+okk = np.isfinite(dd)
+c2, d2, i2 = cand[okk], dd[okk], ii[okk]
+ww = PW[i2]; facing = (nrm.reshape(-1, 3)[c2] * PN[i2]).sum(1) > 0.4
+a_ = sstep(ww, ww * 0.55, d2) * facing
+blood.ravel()[c2] = a_
+rim.ravel()[c2] = (sstep(ww * 0.55, ww * 0.85, d2) * sstep(ww * 1.05, ww * 0.85, d2)) * facing
+for s, k in (('L', 1), ('R', -1)):   # 눈 밑에서 볼로 번진 옅은 피(문질러진 듯)
+    e = np.array(EYE[s]); q_ = (P_ - e).copy(); q_[..., 2] = np.clip(q_[..., 2], -9, 0) * 0.5 + np.clip(q_[..., 2], 0, 9) * 2.5
+    blood = np.maximum(blood, sstep(0.024, 0.01, np.linalg.norm(q_, axis=-1) + 0.012 * fbm(pos, 40, 3, 60 + k)) * 0.45 * (nrm[..., 1] < 0.3))
 blood = np.maximum(blood, sstep(0.02, 0.008, dm) * headm * 0.8)
-col = mixc(col, (0.2, 0.012, 0.01), blood * 0.92)
-col = mixc(col, (0.07, 0.0, 0.0), blood * sstep(0.5, 0.8, fbm(pos, 80, 2, 7)) * 0.6)
+blood = np.clip(blood * (0.8 + 0.3 * fbm(pos, 120, 2, 7)), 0, 1)
+col = mixc(col, (0.21, 0.015, 0.012), blood * 0.93)
+col = mixc(col, (0.06, 0.0, 0.0), np.clip(rim * 0.7 + blood * sstep(0.55, 0.85, fbm(pos, 90, 2, 8)) * 0.5, 0, 1))
+print('blood flow points', len(PP))
 # 손발: 흙과 피가 엉긴 맨발·손끝, 팔의 긁힌 자국
 dirt = sstep(0.35, 0.75, fbm(pos, 25, 4, 8))
 col = mixc(col, (0.12, 0.08, 0.05), sstep(0.14, 0.03, P_[..., 2]) * (0.5 + 0.5 * dirt))
@@ -376,7 +418,22 @@ set_tex(M_DRESS, save_img('dress', col, 'JPEG', 84))
 # ───────── 머리카락(젖어 엉긴 새까만 머리: 원래 그림의 결과 알파를 살린다), 눈썹·속눈썹, 이
 ht = load_tex('hair_long01.png', 1024)
 hl = ht[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
-set_tex(M_HAIR, save_img('hair', np.concatenate([np.stack([hl * 0.3 + 0.01, hl * 0.27 + 0.009, hl * 0.25 + 0.008], -1), ht[..., 3:4]], -1), 'PNG'), alpha=True)
+set_tex(M_HAIR, save_img('hair', np.concatenate([np.stack([hl * 0.16 + 0.012, hl * 0.145 + 0.011, hl * 0.135 + 0.01], -1), ht[..., 3:4]], -1), 'PNG'), alpha=True)
+# 가닥 다발용 그림: 투명한 틈 사이로 가늘고 구불구불한 젖은 머리 올들(뿌리는 빽빽, 끝은 가늘어지며 흩어진다)
+def strand_tex(Wd=256, Hd=1024, n=46, seed=9):
+    r = np.random.default_rng(seed); img = np.zeros((Hd, Wd, 4), np.float32)
+    yy = np.arange(Hd)[:, None]; xx = np.arange(Wd)[None, :]
+    for _ in range(n):
+        x0 = r.uniform(4, Wd - 4); L = r.uniform(0.6, 1.0) * Hd; wd = r.uniform(1.2, 4.5); ph = r.uniform(0, 6.3); amp = r.uniform(1, 6); fr = r.uniform(2, 6)
+        cx = x0 + amp * np.sin(yy / Hd * fr + ph) + (yy / Hd) * r.uniform(-8, 8)
+        t = np.clip(yy / L, 0, 1); w = wd * (1 - 0.75 * t ** 2) * (yy < L)
+        a = np.clip(1 - np.abs(xx - cx) / np.maximum(w, 1e-3), 0, 1) ** 0.6
+        v = r.uniform(0.03, 0.12) * (0.7 + 0.6 * np.sin(yy / Hd * 40 + ph) ** 2)
+        img[..., 3] = np.maximum(img[..., 3], a); img[..., :3] = np.where(a[..., None] > 0.3, v[..., None] if np.ndim(v) else v, img[..., :3])
+    img[: int(Hd * 0.04), :, 3] = np.maximum(img[: int(Hd * 0.04), :, 3], 0.9)   # 뿌리 쪽은 빽빽하게
+    img[: int(Hd * 0.04), :, :3] = np.minimum(img[: int(Hd * 0.04), :, :3] + 0.03, 0.1)
+    return img[::-1]   # 0행 = 그림 아래(끝), 위가 뿌리
+M_STRAND = mat('hairstrand', rough=0.42); set_tex(M_STRAND, save_img('hairstrand', strand_tex(), 'PNG'), alpha=True)
 for m_, f_ in ((M_LASH, 'eyelashes_eyelashes01.png'), (M_BROW, 'eyebrows_eyebrow001.png')):
     t_ = load_tex(f_, 256); t_[..., :3] = 0.02; set_tex(m_, save_img(m_.name, t_, 'PNG'), alpha=True)
 tt = load_tex('teeth_teeth_base.png', 512)[..., :3]
@@ -464,11 +521,45 @@ def drape(style):
         P[i] = q
     return P, BM
 
-def hair_variant(style):
-    P, BM = drape(style)
-    ob = hair.copy(); ob.data = hair.data.copy(); ob.name = 'hair_' + style; link(ob)
-    for g in list(ob.vertex_groups): ob.vertex_groups.remove(g)
-    for m in list(ob.modifiers): ob.modifiers.remove(m)
+# 가닥 줄(뿌리 → 끝): 끝점에서 부모를 따라 올라간다
+is_par = np.zeros(len(HR0), bool); is_par[parent[parent >= 0]] = True
+CHAINS = []
+for tip in np.nonzero(~is_par)[0]:
+    ch = [tip]
+    while parent[ch[-1]] >= 0: ch.append(parent[ch[-1]])
+    if len(ch) >= 5 and arc[ch[-1]] == 0: CHAINS.append(ch[::-1])
+hme_faces = [p.vertices[:] for p in hme.polygons]; hme_uv = [[tuple(huv[li]) for li in p.loop_indices] for p in hme.polygons]
+
+def clumps(P, style, n=1300, seed=3):
+    # 젖어 뭉친 머리 다발: 바탕 머리카락의 가닥을 따라가며 조금씩 벗어나고, 길이·굵기가 제각각이다(원래 머리 그림의 가는 세로 띠를 입힌다)
+    r = np.random.default_rng(seed + (0 if style == 'far' else 50))
+    Mh = bone_mats()['head']; hc = np.array(Mh @ HC)
+    V, F, UV, A = [], [], [], []
+    for _ in range(n):
+        ch = CHAINS[r.integers(len(CHAINS))]
+        frac = r.uniform(0.55, 1.0) if r.random() < 0.85 else r.uniform(0.25, 0.5)
+        ch = ch[:max(4, int(len(ch) * frac))]
+        w0 = r.uniform(0.008, 0.022); lift = r.uniform(0.002, 0.008); lat = r.uniform(-0.012, 0.012) * (3 if r.random() < 0.08 else 1)
+        wan_a, wan_f, ph = r.uniform(0.002, 0.01), r.uniform(8, 25), r.uniform(0, 6.28)
+        u0 = r.uniform(0.25, 0.75); du = r.uniform(0.35, 0.5)
+        L = arc[ch[-1]] or 1; base = len(V)
+        for k, vi in enumerate(ch):
+            pk = P[vi]; t = arc[vi] / L
+            tan = P[ch[min(k + 1, len(ch) - 1)]] - P[ch[max(k - 1, 0)]]; tan /= max(np.linalg.norm(tan), 1e-6)
+            o = pk - hc
+            if arc[vi] > 0.1: o[2] = 0          # 늘어진 아래쪽은 몸 바깥(수평) 방향
+            o /= max(np.linalg.norm(o), 1e-6)
+            sd = np.cross(tan, o); sd /= max(np.linalg.norm(sd), 1e-6)
+            c = pk + o * lift * (0.5 + t) + sd * (lat * t + wan_a * t * math.sin(arc[vi] * wan_f + ph))
+            w = w0 * (1 - 0.6 * t) * (0.4 if k == len(ch) - 1 else 1)
+            V += [c - sd * w / 2, c + sd * w / 2]; A += [arc[vi], arc[vi]]
+            v_ = 1 - t * 0.985
+            if k:
+                i0 = base + 2 * (k - 1); F.append((i0, i0 + 1, i0 + 3, i0 + 2))
+                vp = 1 - (arc[ch[k - 1]] / L) * 0.985; UV.append([(u0 - du / 2, vp), (u0 + du / 2, vp), (u0 + du / 2, v_), (u0 - du / 2, v_)])
+    return V, F, UV, A
+
+def skin_posed(ob, P, arcs, BM):
     # 무게: 뿌리 쪽은 head, 늘어진 아래는 자세 잡은 몸의 가까운 곳 무게와 섞는다(고개를 움직이면 같이, 어깨는 뚫지 않게)
     dg = bpy.context.evaluated_depsgraph_get(); e = body.evaluated_get(dg); m = e.to_mesh()
     kd = KDTree(len(m.vertices))
@@ -477,7 +568,7 @@ def hair_variant(style):
     bw = [{body.vertex_groups[g.group].name: g.weight for g in v.groups} for v in body.data.vertices]
     groups = {}
     for i in range(len(P)):
-        f = float(np.clip((arc[i] - 0.12) / 0.3, 0, 1)) * 0.8
+        f = float(np.clip((arcs[i] - 0.12) / 0.3, 0, 1)) * 0.8
         W = {'head': 1 - f}
         if f > 0:
             acc = {}
@@ -492,6 +583,12 @@ def hair_variant(style):
                 if b_ not in groups: groups[b_] = ob.vertex_groups.new(name=b_)
                 groups[b_].add([i], w_ / tot, 'REPLACE')
     md = ob.modifiers.new('rig', 'ARMATURE'); md.object = rig; ob.parent = rig
+def hair_variant(style):
+    P, BM = drape(style)
+    ob = make_mesh('hair_' + style, P, hme_faces, [x for f in hme_uv for x in f], M_HAIR); skin_posed(ob, P, arc, BM)
+    V, F, UV, A = clumps(P, style)
+    st = make_mesh('hair_' + style + '_strands', np.array(V), F, [x for f in UV for x in f], M_STRAND); skin_posed(st, np.array(V), np.array(A), BM)
+    print('hair', style, len(P), 'strand verts', len(V))
     return ob
 hair_far = hair_variant('far'); hair_near = hair_variant('near')
 set_pose(None)

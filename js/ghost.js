@@ -15,7 +15,7 @@ function materials(src) {
   const dress = get('dress').clone(); dress.side = T.DoubleSide; dress.roughness = 0.9; dress.emissive = new T.Color(0xffffff); dress.emissiveMap = dress.map; dress.emissiveIntensity = 0.03;
   mats = {
     skinFar: skin(0.05), skinNear: skin(0.13), dress,
-    hair: cut('hair', 0.5, 0.03), lash: cut('lash', 0.8), brow: cut('brow', 0.8),
+    hair: cut('hair', 0.5, 0.03), hairstrand: cut('hairstrand', 0.42, 0.04), lash: cut('lash', 0.8), brow: cut('brow', 0.8),
     eye: M('g4eye', { color: 0x010000, rough: 0.1, metal: 0.05 }), // 젖은 새까만 눈알(빛은 작게 한 점)
     teeth: get('teeth'), mouth: M('g4mouth', { color: 0x140404, rough: 0.5 }),
     blood: M('g4blood', { color: 0x1a0504, rough: 0.2 }),
@@ -71,7 +71,7 @@ export function figure(parent, o = {}) {
     if (x.name.startsWith('hair_near')) x.visible = near;
     if (n.startsWith('glint')) { x.visible = near; x.castShadow = false; }
     x.material = n === 'skin' ? (near ? mt.skinNear : mt.skinFar) : n.startsWith('glint') ? mt.glint : mt[n] ?? mt.skinFar;
-    if (n === 'hair' || n === 'lash' || n === 'brow') x.castShadow = false; // 머리카락 그림자가 몸을 새까맣게 덮지 않게
+    if (n.startsWith('hair') || n === 'lash' || n === 'brow') x.castShadow = false; // 머리카락 그림자가 몸을 새까맣게 덮지 않게
   });
   // 발밑에 고인 피
   { const pm = new T.MeshStandardMaterial({ map: poolMap(), transparent: true, depthWrite: false, roughness: 0.15 }); const pl = plane(g, pm, 0.9, 0.9, 0.02, 0.004, 0.08, -Math.PI / 2); pl.userData.noShadow = true; pl.renderOrder = 1; }

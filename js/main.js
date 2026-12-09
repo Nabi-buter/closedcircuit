@@ -191,7 +191,10 @@ $('#cams').addEventListener('click', (e) => { const b = e.target.closest('.cam')
 function select(i) {
   if (!sess || mode !== 'play' || bo || i < 0 || i >= sess.cams.length || i === sess.cur) return;
   sess.cur = i; glitch = 0.9; snd.switchCam();
-  [...$('#cams').children].forEach((b, k) => b.classList.toggle('on', k === i));
+  const bs = [...$('#cams').children];
+  bs.forEach((b, k) => b.classList.toggle('on', k === i));
+  // 작은 화면을 눌러 고른 뒤 화살표로 옮기면 눌렀던 버튼에 포커스 테두리가 남아 테두리가 두 개가 된다: 포커스도 같이 옮긴다
+  if (bs.includes(document.activeElement)) bs[i].focus({ preventScroll: true });
 }
 
 function addLog(from, text) {
@@ -246,7 +249,10 @@ function resolveScan() {
 
 // ───────── 일시 정지
 function pause(on) {
-  if (on && mode === 'play') { mode = 'pause'; $('#m-pause').hidden = false; snd.click(); }
+  if (on && mode === 'play') { // 연출 중에 멈춰도 화면 흔들림·번쩍임이 멈춘 채 남지 않게(재개하면 다음 프레임에 다시 정해진다)
+    mode = 'pause'; $('#m-pause').hidden = false; snd.click();
+    $('#s-game').classList.remove('shake'); $('#scare-flash').classList.remove('on');
+  }
   else if (!on && mode === 'pause') { mode = 'play'; $('#m-pause').hidden = true; }
 }
 $('#btn-resume').addEventListener('click', () => pause(false));
@@ -373,12 +379,13 @@ function gameFrame(dt) {
   let hv = null;
   if (hand) { // 손바닥이 렌즈에 '쾅' 붙었다가, 떨면서 아래로 미끄러져 사라지고 피 얼룩이 남는다
     hand.t += dt; const t = hand.t;
-    if (t > 0.18) $('#s-game').classList.remove('shake');
     if (t > 1.05 && !hand.sq) { hand.sq = true; snd.squeak(1.3); }
     if (t > 1.05) smear[hand.cam] = { a: Math.max(smear[hand.cam]?.a ?? 0, Math.min(1, (t - 1.05) / 1.2)), x: 0.5 };
     if (t > 2.5 || ri !== hand.cam) hand = null;
     else hv = { s: t < 0.12 ? 1.28 - t * 2.3 : 1, a: t < 1.05 ? 1 : Math.max(0, 1 - (t - 1.05) / 1.4), y: t < 1.05 ? (Math.random() - 0.5) * 0.008 : (t - 1.05) * 0.38, x: 0.5 + (t < 1.05 ? (Math.random() - 0.5) * 0.006 : 0), rot: -0.08 };
   }
+  // 화면 흔들림은 지금 벌어지는 연출에서 매 프레임 정한다(연출 도중 카메라를 바꿔도 흔들림이 남지 않게)
+  $('#s-game').classList.toggle('shake', !!jump || (!!hand && hand.t <= 0.18));
   const sm = smear[ri], osd = osdFor(an);
   if (osdMsg) osd.label = Math.random() < 0.88 ? osdMsg.text : `${ROOMS[ri].cam}  ▒▒▒`;
   const opt = { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: gl.draw || false, hand: hv, smear: sm ? sm.a : 0, smearX: sm ? sm.x : 0 };
@@ -455,16 +462,16 @@ function blackoutFrame(dt) {
   const OFF = 0.75, ON = 5.4, END = 6.9;
   if (t < OFF) { // 형광등이 몇 번 떨린다
     once2('a', () => { document.body.classList.add('flick'); snd.static(0.4, 0.15); });
-    once2('pd', () => setTimeout(() => snd.powerDown(), 450));
+    if (t > 0.45) once2('pd', () => snd.powerDown());
     feed.dim = Math.random() < 0.5 ? 0.7 : 0.1;
     if (frameDue(dt, true)) feed.present(feedCtx, ROOMS[ri], sess.anoms.get(ri), clock, osdFor(null), { glitch: 0.3 });
     return;
   }
   if (t < ON) {
     once2('off', () => { document.body.classList.remove('flick'); feed.dim = 0; game.classList.add('off'); thumbs.forEach(black); snd.cut(); });
-    once2('steps', () => setTimeout(() => snd.stepsBehind(7, 0.5), 700));
-    once2('hb', () => setTimeout(() => snd.heartbeat(), 2600));
-    once2('br', () => setTimeout(() => snd.breath(), 3900));
+    if (t > OFF + 0.7) once2('steps', () => snd.stepsBehind(7, 0.5));
+    if (t > OFF + 2.6) once2('hb', () => snd.heartbeat());
+    if (t > OFF + 3.9) once2('br', () => snd.breath());
     // 꺼진 화면 사이 미리 굽기(다시 켜지는 순간 끊기지 않게)
     const k = Math.floor((t - OFF) / 0.35);
     if (k < sess.cams.length && !bo.cues['p' + k]) { bo.cues['p' + k] = true; const r = sess.cams[k]; feed.get(ROOMS[r], sess.anoms.get(r), clock, r === ri ? 'near' : true); }

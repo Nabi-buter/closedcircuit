@@ -12,6 +12,7 @@ export class Session {
     this.anoms = new Map(); // roomIndex → anomaly
     this.next = this.cfg.grace;
     this.events = this.cfg.events.map((e) => ({ ...e }));
+    this.forced = []; // 대본에 정해진(아직 나타나지 못한) 이상 현상
     this.stats = { found: 0, wrong: 0, spawned: 0 };
     this.integrity = 100; // 신호 무결성(%)
     this.done = false;
@@ -33,7 +34,9 @@ export class Session {
       const p = this.t / this.cfg.duration, [a, b] = this.cfg.spawn;
       this.next = rnd(a, b) * (1 - 0.35 * p);
     }
-    const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [6, 8];
+    // 정해진 이상 현상: 이미 다른 이상이 있는 카메라를 덮어쓰지 않는다(바르게 보고했는데 그 사이 바뀌어 오보가 되는 일이 없게)
+    if (!this.hold) this.forced = this.forced.filter((f) => (this.anoms.has(f.cam) ? true : (this.spawn(f.cam, f.kind), false)));
+    const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [3, 6];
     for (const an of [...this.anoms.values()]) {
       if (an.kind !== 'figure') continue;
       // 보고서를 쓰거나 보고를 확인하는 동안에는 멈춘다(바르게 보고했는데 그 사이 튀어나와 오보가 되는 일이 없게)
@@ -66,7 +69,7 @@ export class Session {
     const k = this.hooks;
     if (e.msg) k.msg(e.msg[0], e.msg[1]);
     if (e.sfx) k.sfx(e.sfx);
-    if (e.force) this.spawn(e.force.cam, e.force.kind);
+    if (e.force) this.forced.push(e.force); // 그 카메라가 비고 보고 중이 아닐 때 나타난다(아래 update)
     if (e.flicker) k.flicker(e.flicker);
     if (e.ghost) k.ghost && k.ghost(e);
     if (e.addCam != null && !this.cams.includes(e.addCam)) { this.cams.push(e.addCam); k.camsChanged(e.addCam); }

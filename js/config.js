@@ -54,7 +54,7 @@ export const NIGHTS = [
   },
   {
     n: 2, name: '둘째 밤', date: '11/15', duration: 330, grace: 16, spawn: [15, 25],
-    maxActive: 6, figureLimit: 70, watchVanish: [6, 8], scareHit: 30,
+    maxActive: 6, figureLimit: 70, watchVanish: [3, 6], scareHit: 30,
     integrity: { drain: 0.07, per: 0.32, restore: 10, wrong: 0.05 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 2, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
@@ -91,7 +91,7 @@ export const NIGHTS = [
   },
   {
     n: 3, name: '마지막 밤', date: '11/16', duration: 360, grace: 14, spawn: [14, 23],
-    maxActive: 6, figureLimit: 66, watchVanish: [6, 8], scareHit: 34,
+    maxActive: 6, figureLimit: 66, watchVanish: [3, 6], scareHit: 34,
     integrity: { drain: 0.08, per: 0.34, restore: 10, wrong: 0.055 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 3, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
