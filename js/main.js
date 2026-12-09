@@ -325,6 +325,7 @@ function osdFor(an) {
   return { date: `20XX/${sess.cfg.date}`, time: hms(h) };
 }
 function gameFrame(dt) {
+  if (sess) sess.hold = mode === 'report' || !!scan;
   if (mode === 'play' || mode === 'report') sess.update(dt);
   if (!sess || mode === 'result') return;
   glitch = Math.max(0, glitch - dt * 2.5);

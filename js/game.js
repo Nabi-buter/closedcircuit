@@ -33,9 +33,11 @@ export class Session {
       const p = this.t / this.cfg.duration, [a, b] = this.cfg.spawn;
       this.next = rnd(a, b) * (1 - 0.35 * p);
     }
-    const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [5, 8];
+    const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [6, 8];
     for (const an of [...this.anoms.values()]) {
       if (an.kind !== 'figure') continue;
+      // 보고서를 쓰거나 보고를 확인하는 동안에는 멈춘다(바르게 보고했는데 그 사이 튀어나와 오보가 되는 일이 없게)
+      if (this.hold) continue;
       const dts = dt * this.speed, watched = an.cam === this.room;
       if (an.vanish != null) { // 사라진 뒤 잠깐의 정적, 그리고 화면 앞에 튀어나온다
         an.vanish -= dts;
