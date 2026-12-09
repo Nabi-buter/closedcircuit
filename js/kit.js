@@ -257,7 +257,7 @@ export function door(R, parent, x, y, z, ry, o = {}) {
 let faceT = null, hairT = {}, plateT = null;
 // 얼굴 그리기(단위: 얼굴 반폭=1, 눈 높이 -0.12, 턱 1.0). open: 턱이 빠진 듯 크게 벌어진 입
 // 선으로 그린 '그림'이 아니라 명암(움푹한 눈두덩·꺼진 볼·코 그늘)으로 얼굴을 세운다
-function drawFace(c, cx, cy, sx, sy, open, seed = 7) {
+function drawFace(c, cx, cy, sx, sy, open, seed = 7, hole = true) { // hole=false: 입 구멍은 3D 조각이 맡고 그림은 헌 입술·잇몸만
   let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const X = (u) => cx + u * sx, Y = (v) => cy + v * sy;
   const blot = (u, v, ru, rv, a, col) => {
@@ -310,9 +310,11 @@ function drawFace(c, cx, cy, sx, sy, open, seed = 7) {
       c.bezierCurveTo(X(ex + ew * 0.5), Y(ey + eh * 1.2), X(ex - ew * 0.5), Y(ey + eh * 1.15), X(ex - ew), Y(ey));
       c.closePath();
     };
-    blot(ex, ey, ew * 1.5, eh * 2.4, 0.9, '10,5,5');          // 움푹 꺼진 눈구멍
+    blot(ex, ey, ew * 1.5, eh * 2.4, hole ? 0.9 : 0.6, hole ? '10,5,5' : '34,20,24');          // 움푹 꺼진 눈구멍(3D면 멍든 살빛)
     blot(ex, ey + eh * 0.9, ew * 1.2, eh, 0.55, '40,8,8');     // 짓무른 눈가
-    lid(); const eg = c.createRadialGradient(X(ex), Y(ey), 0, X(ex), Y(ey), ew * sx); eg.addColorStop(0, '#000'); eg.addColorStop(0.8, '#030101'); eg.addColorStop(1, '#1d0605');
+    lid(); const eg = c.createRadialGradient(X(ex), Y(ey), 0, X(ex), Y(ey), ew * sx);
+    if (hole) { eg.addColorStop(0, '#000'); eg.addColorStop(0.8, '#030101'); eg.addColorStop(1, '#1d0605'); }
+    else { eg.addColorStop(0, '#0a0303'); eg.addColorStop(0.55, '#3a0f0d'); eg.addColorStop(1, '#5a2420'); } // 3D: 눈알은 따로, 눈꺼풀 안쪽은 벌겋게 헐었다
     c.fillStyle = eg; c.fill();
     c.strokeStyle = 'rgba(60,12,10,.9)'; c.lineWidth = Math.max(1.2, 0.02 * sx); lid(); c.stroke(); // 헐어 붉은 눈꺼풀
     c.save(); lid(); c.clip(); // 안구 표면의 젖은 반사
@@ -323,14 +325,16 @@ function drawFace(c, cx, cy, sx, sy, open, seed = 7) {
     for (let j = 0; j < 4; j++) drip(ex + (j - 1.5) * ew * 0.45 + (r() - 0.5) * 0.03, ey + eh * 0.9, 0.45 + r() * (j === 1 || j === 2 ? 1.0 : 0.5), 0.028 + r() * 0.03);
   }
   // 입: 갈라진 입술 사이로 검은 구멍. open이면 턱이 빠진 듯 아래로 길게 벌어진다
-  const my = 0.62, mw = open ? 0.27 : 0.3, mh = open ? 0.5 : 0.07, mc = my + mh * 0.45;
+  const my = 0.62, mw = open ? 0.27 : 0.3, mh = open ? (hole ? 0.5 : 0.36) : 0.07, mc = my + mh * 0.45;
   blot(0, mc, mw + 0.1, mh * 0.7 + 0.08, 0.5, dark);
   c.beginPath(); c.moveTo(X(-mw), Y(my));
   c.bezierCurveTo(X(-mw * 0.4), Y(my - 0.05), X(mw * 0.4), Y(my - 0.05), X(mw), Y(my + 0.01));
   c.bezierCurveTo(X(mw * 0.85), Y(my + mh * 0.8), X(mw * 0.3), Y(my + mh * 1.05), X(0), Y(my + mh * 1.05));
   c.bezierCurveTo(X(-mw * 0.35), Y(my + mh * 1.05), X(-mw * 0.9), Y(my + mh * 0.8), X(-mw), Y(my));
   c.closePath();
-  const mg = c.createRadialGradient(X(0), Y(my + mh * 0.6), 0, X(0), Y(my + mh * 0.5), mw * sx * 1.4); mg.addColorStop(0, '#000'); mg.addColorStop(0.7, '#0b0303'); mg.addColorStop(1, '#2a0d0b');
+  const mg = c.createRadialGradient(X(0), Y(my + mh * 0.6), 0, X(0), Y(my + mh * 0.5), mw * sx * 1.4);
+  if (hole) { mg.addColorStop(0, '#000'); mg.addColorStop(0.7, '#0b0303'); mg.addColorStop(1, '#2a0d0b'); }
+  else { mg.addColorStop(0, '#2a0605'); mg.addColorStop(0.6, '#3a0b08'); mg.addColorStop(1, '#5a1a14'); } // 헐어 벌건 잇몸·입 안 가장자리
   c.fillStyle = mg; c.fill();
   c.save(); c.clip(); // 윗니: 고르지 않고 누렇게 바랜, 몇 개는 빠진
   for (let i = -5; i <= 5; i++) {
@@ -349,21 +353,79 @@ function drawFace(c, cx, cy, sx, sy, open, seed = 7) {
     for (let q = 0; q < 12; q++) { u += (r() - 0.5) * 0.01; v += 0.03; c.lineTo(X(u), Y(v)); } c.stroke();
   }
   // 입과 코에서 쏟아진 피가 턱을 적시고, 이마에는 머리 속에서 흘러내린 피
-  blot(0, open ? 1.18 : 0.95, 0.42, 0.22, 0.75, '20,3,2');
+  blot(0, open ? 1.18 : 0.95, 0.42, 0.22, hole ? 0.75 : 0.45, '20,3,2');
   for (let j = 0; j < 7; j++) drip((r() - 0.5) * mw * 2, my + (open ? mh : 0.05) * 0.9, 0.25 + r() * 0.5, 0.025 + r() * 0.03);
   for (const k of [-1, 1]) drip(k * mw * 0.95, my + 0.02, 0.5 + r() * 0.4, 0.03);
   drip(0.07, 0.3, 0.32, 0.03); // 콧구멍 하나에서
   for (let j = 0; j < 5; j++) drip(-0.6 + r() * 1.2, -1.05 + r() * 0.1, 0.25 + r() * 0.55, 0.02 + r() * 0.025, 0.85);
+  // 썩어 가는 살: 검푸르게 변색된 얼룩
+  for (let i = 0; i < 16; i++) { const k = r() < 0.5 ? -1 : 1; blot(k * (0.3 + r() * 0.75), -0.4 + r() * 1.4, 0.08 + r() * 0.2, 0.08 + r() * 0.2, 0.18 + r() * 0.2, r() < 0.5 ? '58,66,52' : '52,40,58'); }
+  // 눈가와 입가에서 거미줄처럼 번지는 검은 핏줄
+  const vein = (u, v, ang, len, w, depth) => {
+    let x = u, y = v; const n = 7;
+    for (let i = 0; i < n; i++) {
+      ang += (r() - 0.5) * 0.8; const nx = x + Math.cos(ang) * len / n, ny = y + Math.sin(ang) * len / n;
+      c.strokeStyle = `rgba(24,18,34,${0.6 - i * 0.055})`; c.lineWidth = Math.max(0.6, w * sx * (1 - (i / n) * 0.75));
+      c.beginPath(); c.moveTo(X(x), Y(y)); c.lineTo(X(nx), Y(ny)); c.stroke(); x = nx; y = ny;
+      if (depth > 0 && r() < 0.35) vein(x, y, ang + (r() < 0.5 ? -0.9 : 0.9), len * 0.55, w * 0.6, depth - 1);
+    }
+  };
+  for (const k of [-1, 1]) {
+    for (let i = 0; i < 7; i++) { const a = -0.9 + r() * 1.9; vein(k * 0.6, -0.14 + (r() - 0.5) * 0.25, k > 0 ? a : Math.PI - a, 0.45 + r() * 0.45, 0.014, 2); } // 눈 바깥으로
+    for (let i = 0; i < 3; i++) vein(k * 0.3, -0.3 + (r() - 0.5) * 0.1, -Math.PI / 2 + k * (0.2 + r() * 0.4), 0.35 + r() * 0.3, 0.011, 1); // 이마로
+    if (open) for (let i = 0; i < 4; i++) { const a = Math.PI / 2 + k * (0.2 + r() * 0.7); vein(k * 0.3, 0.75 + r() * 0.2, k > 0 ? Math.PI - a + Math.PI : a, 0.4 + r() * 0.3, 0.012, 1); } // 입가에서 턱으로
+  }
+  // 입가가 볼까지 찢어졌다: 벌겋게 헌 가장자리, 검은 틈, 흘러내린 피
+  if (open) for (const k of [-1, 1]) {
+    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push([k * (0.24 + 0.4 * t) + (r() - 0.5) * 0.015, 0.66 - 0.32 * t + (r() - 0.5) * 0.015]); }
+    const line = (col, w) => { c.strokeStyle = col; c.lineCap = 'round'; c.beginPath(); pts.forEach(([u, v], i) => (i ? c.lineTo(X(u), Y(v)) : c.moveTo(X(u), Y(v)))); c.stroke(); };
+    c.lineWidth = Math.max(3, 0.075 * sx); line('rgba(96,18,14,.55)');
+    c.lineWidth = Math.max(2, 0.04 * sx); line('rgba(70,8,6,.9)');
+    c.lineWidth = Math.max(1, 0.016 * sx); line('rgba(4,1,1,1)');
+    for (let i = 0; i < 4; i++) drip(pts[2 + i * 2][0], pts[2 + i * 2][1] + 0.02, 0.2 + r() * 0.35, 0.018 + r() * 0.012);
+  }
   // 잔금
   c.strokeStyle = 'rgba(20,12,10,.35)'; c.lineWidth = 0.8;
   for (let i = 0; i < 14; i++) { let u = (r() - 0.5) * 1.8, v = -0.9 + r() * 1.6; c.beginPath(); c.moveTo(X(u), Y(v)); for (let q = 0; q < 5; q++) { u += (r() - 0.5) * 0.08; v += (r() - 0.3) * 0.06; c.lineTo(X(u), Y(v)); } c.stroke(); }
 }
 export function faceMap() { // 구 UV에 맞춘 얼굴(u=0.25가 정면)
-  return (faceT ||= ctex(1024, 512, (c, w, h) => {
+  return (faceT ||= ctex(2048, 1024, (c, w, h) => {
     c.fillStyle = '#b3afa3'; c.fillRect(0, 0, w, h);
-    drawFace(c, 256, 244, 150, 150, true);
+    drawFace(c, 512, 488, 300, 300, true, 7, false);
     const vg = c.createLinearGradient(0, 0, 0, h); vg.addColorStop(0, 'rgba(15,12,10,.55)'); vg.addColorStop(0.22, 'rgba(15,12,10,0)'); vg.addColorStop(0.8, 'rgba(15,12,10,0)'); vg.addColorStop(0.95, 'rgba(15,12,10,.7)');
     c.fillStyle = vg; c.fillRect(0, 0, w, h);
+  }));
+}
+// 얼굴 요철(faceMap과 같은 자리): 이마 주름, 눈가 잔주름, 팔자 주름, 갈라진 살갗, 땀구멍
+let bumpT = null;
+export function faceBump() {
+  return (bumpT ||= ctex(1024, 512, (c, w, h) => {
+    let s = 91; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const X = (u) => 256 + u * 150, Y = (v) => 244 + v * 150;
+    c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26000; i++) { const v = 100 + r() * 56; c.fillStyle = `rgba(${v},${v},${v},.5)`; c.fillRect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5); }
+    const wavy = (u0, v0, u1, v1, col, lw, amp = 0.012) => {
+      c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(X(u0), Y(v0));
+      for (let t = 0.05; t <= 1.001; t += 0.05) c.lineTo(X(u0 + (u1 - u0) * t), Y(v0 + (v1 - v0) * t + Math.sin(t * 9 + u0 * 7) * amp));
+      c.stroke();
+    };
+    c.lineCap = 'round';
+    for (let i = 0; i < 6; i++) { const v = -0.62 - i * 0.07; wavy(-0.75 + r() * 0.2, v, 0.75 - r() * 0.2, v + (r() - 0.5) * 0.03, 'rgba(40,40,40,.55)', 2.2); } // 이마
+    for (const k of [-1, 1]) {
+      for (let i = 0; i < 6; i++) { const a = -0.7 + i * 0.28; wavy(k * 0.66, -0.1, k * (0.66 + Math.cos(a) * 0.3), -0.1 + Math.sin(a) * 0.25, 'rgba(45,45,45,.6)', 1.6, 0.006); } // 눈가
+      for (let i = 0; i < 3; i++) wavy(k * (0.24 + i * 0.03), 0.18 + i * 0.03, k * (0.36 + i * 0.05), 0.75 + i * 0.05, 'rgba(38,38,38,.6)', 2.4 - i * 0.5, 0.01); // 팔자
+      for (let i = 0; i < 4; i++) wavy(k * 0.2, 0.02 + i * 0.05, k * 0.62, 0.12 + i * 0.06, 'rgba(50,50,50,.45)', 1.4, 0.008); // 눈 밑 처진 살
+      for (let i = 0; i < 5; i++) wavy(k * 0.1, 1.2 + i * 0.1, k * 0.9, 1.15 + i * 0.12, 'rgba(50,50,50,.5)', 1.8, 0.015); // 목·턱 밑
+      c.strokeStyle = 'rgba(10,10,10,.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(k * 0.24), Y(0.66)); c.lineTo(X(k * 0.64), Y(0.34)); c.stroke(); // 찢어진 볼
+    }
+    for (let i = 0; i < 70; i++) { // 말라 갈라진 살갗
+      let u = (r() - 0.5) * 2.4, v = -1 + r() * 2.4; c.strokeStyle = `rgba(30,30,30,${0.3 + r() * 0.4})`; c.lineWidth = 0.8 + r(); c.beginPath(); c.moveTo(X(u), Y(v));
+      for (let q = 0; q < 6; q++) { u += (r() - 0.5) * 0.07; v += (r() - 0.5) * 0.07; c.lineTo(X(u), Y(v)); } c.stroke();
+    }
+    for (let i = 0; i < 30; i++) { // 도드라진 핏줄
+      let u = (r() < 0.5 ? -1 : 1) * (0.55 + r() * 0.5), v = -0.7 + r() * 1.2; c.strokeStyle = 'rgba(200,200,200,.45)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(X(u), Y(v));
+      for (let q = 0; q < 7; q++) { u += (r() - 0.5) * 0.06; v += 0.03 + r() * 0.04; c.lineTo(X(u), Y(v)); } c.stroke();
+    }
   }));
 }
 function hairMap(solidTop = true) { // 가닥이 보이는 긴 머리(알파). solidTop이면 윗부분은 빽빽하게

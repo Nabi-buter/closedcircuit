@@ -22,6 +22,7 @@ def mat(name, col, rough=0.6):
     return m
 M_SKIN, M_FACE, M_DRESS, M_HAIR = mat('skin', (0.5, 0.5, 0.48)), mat('face', (0.8, 0.8, 0.76), 0.45), mat('dress', (0.85, 0.84, 0.8), 0.9), mat('hair', (0.02, 0.02, 0.02), 0.4)
 M_SCALP = mat('scalp', (0.02, 0.02, 0.02), 0.5)
+M_BLOOD = mat('blood', (0.1, 0.01, 0.01), 0.2)
 M_EYE, M_TEETH, M_MOUTH = mat('eye', (0.004, 0.003, 0.003), 0.06), mat('teeth', (0.42, 0.38, 0.3), 0.5), mat('mouth', (0.03, 0.01, 0.01), 0.7)
 
 def link(ob): scn.collection.objects.link(ob); return ob
@@ -67,8 +68,7 @@ for s, k in (('L', 1), ('R', -1)):
     el = node(V(f'forearm.{s}'), (0.031, 0.028), a1)
     f1 = chain(el, [lerp(J[f'forearm.{s}'], J[f'hand.{s}'], t) for t in (0.2, 0.55, 0.9)], [(0.03, 0.026), (0.023, 0.019), (0.018, 0.013)])
     wr = node(V(f'hand.{s}'), (0.02, 0.012), f1)
-    # 손(손바닥·손가락)은 js/ghost.js에서 hand 뼈에 붙인다. 몸은 손바닥 속으로 가늘게 조금 들어가 끝난다(이음매가 보이지 않게)
-    node(lerp(J[f'hand.{s}'], J[f'handtip.{s}'], 0.35), (0.014, 0.008), wr)
+    node(lerp(J[f'hand.{s}'], J[f'handtip.{s}'], 0.3), (0.017, 0.011), wr)   # 손바닥 속으로(손은 아래에서 따로 만들어 녹여 붙인다)
     # 다리
     hp = node(V(f'thigh.{s}'), (0.085, 0.085), root)
     l1 = chain(hp, [lerp(J[f'thigh.{s}'], J[f'shin.{s}'], t) for t in (0.4, 0.8)], [(0.07, 0.072), (0.055, 0.056)])
@@ -120,23 +120,25 @@ def ssub(a, b, k): h = np.clip(0.5 - 0.5 * (a + b) / k, 0, 1); return a * (1 - h
 def head_sdf(P):
     d = sd_ell(P, np.array((0, 0.016, 0.022)), np.array((0.07, 0.092, 0.082)))            # 두개골
     d = smin(d, sd_ell(P, np.array((0, -0.032, -0.03)), np.array((0.06, 0.064, 0.072))), 0.03)  # 얼굴 덩어리(위턱)
-    d = smin(d, sd_ell(P, np.array((0, -0.038, -0.098)), np.array((0.046, 0.05, 0.036))), 0.025)  # 아래턱(빠진 듯 처짐)
-    d = smin(d, sd_ell(P, fp(0, 1.22, 0.93), np.array((0.019, 0.016, 0.017))), 0.015)          # 턱끝
+    d = smin(d, sd_ell(P, np.array((0, -0.04, -0.108)), np.array((0.043, 0.05, 0.038))), 0.025)  # 아래턱(빠진 듯 길게 처짐)
+    d = smin(d, sd_ell(P, fp(0, 1.3, 0.93), np.array((0.017, 0.015, 0.016))), 0.014)          # 뾰족한 턱끝
     for k in (-1, 1):
-        d = smin(d, sd_ell(P, fp(k * 0.58, 0.08, 0.88), np.array((0.016, 0.013, 0.01))), 0.014)  # 광대
+        d = smin(d, sd_ell(P, fp(k * 0.58, 0.06, 0.9), np.array((0.018, 0.013, 0.01))), 0.012)  # 툭 불거진 광대
         d = smin(d, sd_ell(P, fp(k * 0.38, -0.42, 0.92), np.array((0.022, 0.009, 0.007))), 0.014)  # 눈썹뼈
         d = smin(d, sd_cap(P, fp(k * 0.75, 0.6, 0.86), fp(k * 0.55, 1.08, 0.88), 0.012, 0.009), 0.02)  # 턱선
     d = smin(d, sd_cap(P, fp(0, -0.22, 0.96), fp(0, 0.22, 1.07), 0.0058, 0.008), 0.012)        # 콧대
     d = smin(d, sd_ell(P, fp(0, 0.25, 1.04), np.array((0.01, 0.009, 0.008))), 0.008)          # 코끝
     for k in (-1, 1):
         d = smin(d, sd_ell(P, fp(k * 0.13, 0.3, 1.0), np.array((0.007, 0.007, 0.006))), 0.006)  # 콧방울
-        d = ssub(d, sd_ell(P, fp(k * 0.42, -0.1, 1.0), np.array((0.021, 0.028, 0.0175))), 0.012)  # 깊은 눈구멍
-        d = ssub(d, sd_ell(P, fp(k * 0.68, 0.5, 1.06), np.array((0.02, 0.024, 0.028))), 0.02)   # 꺼진 볼
+        d = ssub(d, sd_ell(P, fp(k * 0.42, -0.1, 0.99), np.array((0.023, 0.031, 0.019))), 0.011)  # 해골처럼 깊은 눈구멍
+        d = smin(d, sd_ell(P, fp(k * 0.42, -0.2, 0.86), np.array((0.021, 0.011, 0.006))), 0.008)   # 무겁게 처진 윗눈꺼풀
+        d = ssub(d, sd_ell(P, fp(k * 0.66, 0.48, 1.05), np.array((0.022, 0.026, 0.03))), 0.018)   # 살이 빠져 꺼진 볼
+        d = ssub(d, sd_cap(P, fp(k * 0.24, 0.66, 1.0), fp(k * 0.64, 0.34, 0.99), 0.0024, 0.0012), 0.002)  # 입가에서 볼로 찢어진 상처
         d = ssub(d, sd_ell(P, fp(k * 0.98, -0.3, 1.04), np.array((0.016, 0.02, 0.024))), 0.02)  # 관자놀이
         d = ssub(d, sd_ell(P, fp(k * 0.09, 0.32, 1.06), np.array((0.0035, 0.004, 0.003))), 0.003)  # 콧구멍
-    d = smin(d, sd_ell(P, fp(0, 0.6, 1.0), np.array((0.022, 0.01, 0.006))), 0.008)             # 윗입술
-    d = smin(d, sd_ell(P, fp(0, 1.08, 0.98), np.array((0.02, 0.01, 0.007))), 0.008)            # 아랫입술
-    d = ssub(d, sd_ell(P, fp(0, 0.84, 0.97), np.array((0.017, 0.04, 0.024))), 0.006)           # 비명처럼 벌어진 입
+    d = smin(d, sd_ell(P, fp(0, 0.6, 1.0), np.array((0.021, 0.008, 0.004))), 0.006)            # 말라붙은 얇은 윗입술
+    d = smin(d, sd_ell(P, fp(0, 1.13, 0.98), np.array((0.019, 0.008, 0.005))), 0.006)          # 아랫입술
+    d = ssub(d, sd_ell(P, fp(0, 0.88, 0.97), np.array((0.018, 0.047, 0.027))), 0.006)          # 턱이 빠진 듯 길게 벌어진 입
     d = smin(d, sd_cap(P, np.array((0, 0.014, -0.05)), np.array((0, 0.008, -0.13)), 0.033, 0.034), 0.03)  # 목 뿌리(몸 목과 겹친다)
     return d
 def head_mesh():
@@ -169,30 +171,102 @@ def sphere_uv(me, center, scale):  # three.js 구 UV와 같은 투영(UV는 Blen
         for li, (a, b) in zip(poly.loop_indices, uv): uvl.data[li].uv = (a, b)
 head = head_mesh(); head.location = HC
 activate(head); bpy.ops.object.transform_apply(location=True)
-sphere_uv(head.data, np.array(HC), ES)
 def face_point(fu, fv, k=1.0): return HC + Vector(fp(fu, fv, k))
 # 젖은 검은 눈알: 깊은 눈구멍 안쪽에 박힌다
 EYES = []
 for k in (-1, 1):
-    c = face_point(k * 0.42, -0.1, 0.8)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.0125, location=c)
+    c = face_point(k * 0.42, -0.1, 0.76)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.0118, location=c)
     e = bpy.context.active_object; e.name = f'eye.{"L" if k > 0 else "R"}'; e.scale = (1, 0.85, 0.85); e.data.materials.append(M_EYE)
     for p in e.data.polygons: p.use_smooth = True
     EYES.append(c)
 # 입 안: 검붉은 안쪽과 고르지 않은 이
 bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.022, location=face_point(0, 0.84, 0.72))
 mo = bpy.context.active_object; mo.name = 'mouth'; mo.scale = (0.85, 0.8, 1.5); mo.data.materials.append(M_MOUTH)
-top, bot = face_point(0, 0.62, 0.93), face_point(0, 1.04, 0.92)
-for row, base, sgn in ((0, top, -1), (1, bot, 1)):
-    for i in range(-4, 5):
-        if random.random() < 0.25: continue
-        bpy.ops.mesh.primitive_cube_add(size=1, location=base + Vector((i * 0.0041, 0.003 + abs(i) * 0.0016, sgn * (0.003 + random.random() * 0.002))))
-        t = bpy.context.active_object; t.name = f'tooth{row}{i}'; t.scale = (0.0034, 0.003, 0.005 + random.random() * 0.004); t.rotation_euler = (0, random.uniform(-0.25, 0.25), 0); t.data.materials.append(M_TEETH)
+mo.location = face_point(0, 0.88, 0.7); mo.scale = (0.85, 0.8, 1.8)
+top, bot = face_point(0, 0.63, 0.93), face_point(0, 1.12, 0.92)
+for row, base, sgn in ((0, top, -1), (1, bot, 1)):   # 누렇고 길쭉한 이가 제멋대로 나고, 몇 개는 빠졌다
+    for i in range(-5, 6):
+        if random.random() < 0.22: continue
+        L = 0.006 + random.random() * 0.006
+        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0021, radius2=0.0007, depth=L, location=base + Vector((i * 0.0036, 0.003 + abs(i) * 0.0019, sgn * L * 0.4)))
+        t = bpy.context.active_object; t.name = f'tooth{row}{i}'; t.scale = (1, 0.75, 1)
+        t.rotation_euler = (math.pi * (row == 0) + random.uniform(-0.2, 0.2), random.uniform(-0.3, 0.3), 0); t.data.materials.append(M_TEETH)
 parts = [o for o in scn.objects if o.name.startswith(('eye.', 'mouth', 'tooth'))]
-activate(head)
+activate(parts[0])
 for o in parts: o.select_set(True)
-bpy.ops.object.join(); head = bpy.context.active_object; head.name = 'head'
+bpy.ops.object.join(); inner = bpy.context.active_object; inner.name = 'headparts'
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+# ───────── 손: 기존 코드 모델의 손 모양(손바닥과 마디가 셋인 긴 손가락, 끝이 안으로 굽는다)
+# 손가락은 Skin 모디파이어(굵기가 둥글어 방향이 상관없다), 손바닥은 납작한 타원. 아래에서 몸과 함께 녹인다
+hand_parts, BLOOD = [], []
+for s, k in (('L', 1), ('R', -1)):
+    w0 = V(f'hand.{s}'); hdir = (V(f'handtip.{s}') - w0).normalized()
+    pdir = Vector((-k * math.sin(0.5), math.cos(0.5), 0)); pdir = (pdir - hdir * pdir.dot(hdir)).normalized()   # 손바닥이 보는 쪽(몸 안쪽 뒤)
+    sdir = hdir.cross(pdir).normalized()                                                                       # 손가락이 늘어서는 쪽
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=1, location=w0 + hdir * 0.05)
+    palm = bpy.context.active_object; palm.name = f'palm.{s}'
+    palm.matrix_world = Matrix.Translation(w0 + hdir * 0.05) @ Matrix((sdir * 0.034, pdir * 0.0125, hdir * 0.055)).transposed().to_4x4()
+    hand_parts.append(palm)
+    fn, fe, fr, ROOTS = [], [], [], []
+    def fnode(p, r, par=None):
+        fn.append(Vector(p)); fr.append(r); i = len(fn) - 1
+        if par is not None: fe.append((par, i))
+        return i
+    for f in range(4):   # 검지~새끼: 길이 비, 조금씩 벌어진다
+        ln = [0.92, 1.05, 1.0, 0.82][f] * 1.25; spread = (f - 1.5) * 0.07
+        d = (hdir * math.cos(spread) + sdir * math.sin(spread)).normalized()
+        p = w0 + hdir * 0.088 + sdir * (f - 1.5) * 0.0185 - pdir * 0.002; prev = fnode(p - d * 0.012, 0.0085); ROOTS.append(prev)
+        prev = fnode(p, 0.0078, prev); curl = 0
+        for kk, L in enumerate((0.048, 0.032, 0.026)):
+            curl += (0.25 if kk == 0 else 0.42 + kk * 0.08)
+            dd = (d * math.cos(curl) + pdir * math.sin(curl)).normalized()
+            r0 = 0.0072 - kk * 0.0011
+            p = p + dd * (L * ln * 0.5); prev = fnode(p, r0 * 0.88, prev)       # 마디 사이는 가늘고
+            p = p + dd * (L * ln * 0.5); prev = fnode(p, r0 * (1.0 if kk < 2 else 0.75), prev)   # 마디는 불거진다
+        if f % 2: BLOOD.append((p.copy(), s))
+    ts = sdir if sdir.y < 0 else -sdir   # 엄지는 앞쪽
+    p = w0 + hdir * 0.03 + ts * 0.026 + pdir * 0.004; prev = fnode(p, 0.0105); ROOTS.append(prev)
+    d = (hdir * 0.75 + ts * 0.55 + pdir * 0.2).normalized()
+    for L, r0 in ((0.045, 0.0088), (0.035, 0.0072)):
+        p = p + d * L; prev = fnode(p, r0, prev); d = (d * math.cos(0.4) + pdir * math.sin(0.4)).normalized()
+    me_f = bpy.data.meshes.new('fingers'); me_f.from_pydata([tuple(v) for v in fn], fe, []); me_f.update()
+    fo = link(bpy.data.objects.new(f'fingers.{s}', me_f))
+    skm = fo.modifiers.new('skin', 'SKIN'); skm.branch_smoothing = 0.3
+    for i, r in enumerate(fr): me_f.skin_vertices[0].data[i].radius = (r, r)
+    for i in ROOTS: me_f.skin_vertices[0].data[i].use_root = True   # 손가락마다 따로 떨어진 사슬이라 시작점이 하나씩 있어야 한다
+    fo.modifiers.new('sub', 'SUBSURF').levels = 2
+    activate(fo)
+    for m in list(fo.modifiers): bpy.ops.object.modifier_apply(modifier=m.name)
+    hand_parts.append(fo)
+
+# ───────── 몸·머리·손을 한 덩어리로 녹인다(복셀 리메시): 목과 손목에 이음매가 남지 않는다
+activate(body); head.select_set(True)
+for o in hand_parts: o.select_set(True)
+bpy.ops.object.join(); body = bpy.context.active_object; body.name = 'body'
+rm = body.modifiers.new('rm', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = 0.0019; rm.adaptivity = 0
+activate(body); bpy.ops.object.modifier_apply(modifier='rm')
+# 얼굴은 덜, 몸은 더 문질러 각진 면을 없앤 뒤 줄인다
+vg_body = body.vertex_groups.new(name='smooth_body')
+vg_body.add([v.index for v in body.data.vertices if (v.co - HC).length > 0.15 or v.co.z < HC.z - 0.14], 1.0, 'REPLACE')
+sm = body.modifiers.new('sm', 'SMOOTH'); sm.factor = 0.6; sm.iterations = 6; sm.vertex_group = 'smooth_body'; bpy.ops.object.modifier_apply(modifier='sm')
+sm = body.modifiers.new('sm2', 'SMOOTH'); sm.factor = 0.3; sm.iterations = 1; bpy.ops.object.modifier_apply(modifier='sm2')
+body.vertex_groups.remove(body.vertex_groups['smooth_body'])
+dm = body.modifiers.new('dec', 'DECIMATE'); dm.ratio = 0.1; bpy.ops.object.modifier_apply(modifier='dec')
+sm = body.modifiers.new('sm3', 'SMOOTH'); sm.factor = 0.25; sm.iterations = 2; bpy.ops.object.modifier_apply(modifier='sm3')
+body.data.materials.clear()
+for m_ in (M_SKIN, M_FACE, M_SCALP): body.data.materials.append(m_)
+for poly in body.data.polygons: poly.use_smooth = True
+def in_face(co, nrm):   # 얼굴 텍스처를 쓰는 머리 부분(턱 밑까지)
+    r = Vector(co) - HC
+    if r.length > 0.2: return False
+    if r.z > -0.085: return True
+    return r.z > -0.155 and (nrm.z < -0.35 or r.y < -0.05)
+FACE_I, SCALP_I = 1, 2
+for poly in body.data.polygons:
+    if in_face(poly.center, poly.normal): poly.material_index = FACE_I
+head = inner
 
 # ───────── 뼈대(armature)
 arm_data = bpy.data.armatures.new('rig'); rig = link(bpy.data.objects.new('rig', arm_data))
@@ -228,11 +302,35 @@ def head_w(p):  # 목 뿌리는 목 뼈와 섞어 고개를 숙여도 몸 목과
     z = p.z - HC.z
     if z > -0.06 or p.y < HC.y - 0.035: return [('head', 1.0)]
     t = min(1, (-0.06 - z) / 0.07); return [('head', 1 - t), ('neck', t)]
-rig_fixed(head, head_w)
+rig_fixed(head, lambda p: [('head', 1.0)])   # 눈알·입 안·이
+# 얼굴은 head 뼈만 따른다(목 뼈가 섞이면 고개를 숙일 때 얼굴이 일그러진다). 목 쪽으로 내려가며 자동 무게와 섞는다
+gidx = {g.name: g for g in body.vertex_groups}
+for v in body.data.vertices:
+    z = v.co.z - HC.z
+    if z < -0.12 or (v.co - HC).length > 0.2: continue
+    t = 1.0 if z > -0.07 else (z + 0.12) / 0.05
+    old = {body.vertex_groups[g.group].name: g.weight for g in v.groups}
+    for n, w in old.items(): gidx[n].add([v.index], w * (1 - t), 'REPLACE')
+    if 'head' not in gidx: gidx['head'] = body.vertex_groups.new(name='head')
+    gidx['head'].add([v.index], old.get('head', 0) * (1 - t) + t, 'REPLACE')
 
-# 몸 UV(피부 텍스처는 결·멍·핏자국이 고르게 퍼진 그림이라 어떤 펼침이든 된다)
-activate(body); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+# UV: 몸은 펼침(피부 텍스처는 고르게 퍼진 그림이라 어떤 펼침이든 된다), 얼굴은 구 투영(얼굴 텍스처와 맞게)
+for poly in body.data.polygons: poly.select = poly.material_index == 0
+activate(body); bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01); bpy.ops.object.mode_set(mode='OBJECT')
+def sphere_uv_faces(me, center, scale, mats):
+    uvl = me.uv_layers.active
+    def uvof(co):
+        q = (np.array(co) - center) / scale; tx, ty, tz = q[0], q[2], -q[1]; L = math.sqrt(tx * tx + ty * ty + tz * tz) or 1
+        th = math.acos(max(-1, min(1, ty / L))); u = (math.atan2(tz, -tx) / (2 * math.pi)) % 1
+        return u, th / math.pi
+    for poly in me.polygons:
+        if poly.material_index not in mats: continue
+        uv = [uvof(me.vertices[me.loops[li].vertex_index].co) for li in poly.loop_indices]
+        us = [a for a, _ in uv]
+        if max(us) - min(us) > 0.5: uv = [(a + 1 if a < 0.5 else a, b) for a, b in uv]
+        for li, (a, b) in zip(poly.loop_indices, uv): uvl.data[li].uv = (a, b)
+sphere_uv_faces(body.data, np.array(HC), ES, (FACE_I,))
 
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
@@ -256,16 +354,18 @@ def make_dress():
     tree = no_arms_bvh(); NA, rows = 72, 48; z0, z1 = 1.355, 0.46
     vs, uvs = [], []
     for j in range(rows):
-        t = j / (rows - 1); z = z0 + (z1 - z0) * t
+        t = j / (rows - 1)
         for i in range(NA):
             a = i / NA * 2 * math.pi; d = Vector((math.sin(a), -math.cos(a), 0))   # a=0이 정면(-Y)
+            zt = z0 - 0.045 * max(0, math.cos(a)) ** 3 - 0.015 * max(0, -math.cos(a)) ** 2   # 앞이 둥글게 파인 목선
+            z = zt + (z1 - zt) * t
             o = Vector((0, 0.01, z)); hit = tree.ray_cast(o, d, 0.4)       # 몸통 안에서 밖으로(팔은 맞지 않는다)
             r_body = hit[3] if hit[0] else 0.0
             if z < 0.92:   # 다리 사이: 바깥에서 쏴서 다리 바깥쪽 살까지
                 h2 = tree.ray_cast(o + d * 0.4, -d, 0.4); r_body = (0.4 - h2[3]) if h2[0] else r_body
             flare = 0.135 + 0.06 * max(0, (0.95 - z)) / 0.5                          # 엉덩이 아래로 살짝 퍼지는 치마
-            r = max(r_body + 0.012, flare if z < 0.95 else 0) if z < 1.0 else r_body + 0.01
-            if z >= 1.0 and not hit[0]: r = 0.12
+            r = max(r_body + 0.012, flare if z < 0.95 else 0) if z < 1.0 else r_body + (0.006 if j < 4 else 0.01)
+            if z >= 1.0 and not hit[0]: r = 0.135
             vs.append(o + d * r); uvs.append((i / NA, 1 - t))
     faces = [(j * NA + i, j * NA + (i + 1) % NA, (j + 1) * NA + (i + 1) % NA, (j + 1) * NA + i) for j in range(rows - 1) for i in range(NA)]
     me = bpy.data.meshes.new('dress'); me.from_pydata([tuple(v) for v in vs], [], faces); me.update()
@@ -378,15 +478,14 @@ def face_uv_of(co):
     return (u * 1024 - 256) / 150, (th / math.pi * 512 - 244) / 150, ty / L
 def is_scalp(co, margin=0.0):
     fu, fv, up = face_uv_of(co)
-    if abs(fu) < 1.12 - margin and fv > -0.72 + margin: return False
+    if abs(fu) < 1.12 - margin and fv > -0.64 + margin: return False
     if abs(fu) < 2.3: return not (fv > 1.05 or (fv > 0.75 and abs(fu) < 1.6)) and up >= -0.55
     return fv < 1.45 and up >= -0.85   # 뒤통수는 목덜미까지
-head.data.materials.append(M_SCALP)
-for p in head.data.polygons:
-    if p.material_index == 0 and is_scalp(p.center, -0.08): p.material_index = len(head.data.materials) - 1
+for p in body.data.polygons:
+    if p.material_index == FACE_I and is_scalp(p.center, -0.08): p.material_index = SCALP_I
 def scalp_roots(n, seed, front=0):
     rng = np.random.default_rng(seed); out = []; nf = 0
-    me = head.data; area = np.array([p.area for p in me.polygons]); area /= area.sum()
+    me = body.data; area = np.array([p.area if p.material_index in (FACE_I, SCALP_I) else 0 for p in me.polygons]); area /= area.sum()
     while len(out) < n:
         p = me.polygons[rng.choice(len(area), p=area)]
         if me.materials[p.material_index].name not in ('face', 'scalp'): continue
@@ -395,16 +494,16 @@ def scalp_roots(n, seed, front=0):
         if not is_scalp(co): continue
         fu, fv, _ = face_uv_of(co)
         if nf < front:   # 앞쪽 이마선 띠만 먼저 채운다
-            if not (abs(fu) < 1.5 and fv < -0.6 and fv > -1.3): continue
+            if not (abs(fu) < 1.5 and fv < -0.52 and fv > -1.2): continue
             nf += 1
         out.append((co, Vector(p.normal), fu, fv))
     return out
 def bone_mats():
     return {pb.name: (pb.matrix @ pb.bone.matrix_local.inverted()) for pb in rig.pose.bones}
-def build_hair(style, seed, NG=420, CH=3, NP=18):
+def build_hair(style, seed, NG=420, CH=2, NP=16):
     set_pose(style); rng = np.random.default_rng(seed)
     tree = bvh_of([body, head, dress]); BM = bone_mats(); Mh = BM['head']
-    roots = scalp_roots(NG, seed, front=NG // (4 if style == 'far' else 7)); hc = Mh @ HC; htree = bvh_of([head])
+    roots = scalp_roots(NG, seed, front=NG // (4 if style == 'far' else 7)); hc = Mh @ HC; htree = bvh_of([body])
     G = np.zeros((NG, NP, 3)); Lseg = np.zeros(NG); stick = np.zeros(NG, bool)
     for gi, (co, nrm, fu, fv) in enumerate(roots):
         r = Mh @ co; n = (Mh.to_3x3() @ nrm).normalized()
@@ -412,7 +511,8 @@ def build_hair(style, seed, NG=420, CH=3, NP=18):
             lx = (co - HC).x; side = Vector((1 if lx >= 0 else -1, 0, 0))
             back = 0.15 if gi < NG // 7 else 0.9   # 앞머리만 얼굴 옆으로, 나머지는 어깨 뒤로 넘어간다
             d = Mh.to_3x3() @ (side * 0.75 + Vector((0, back, -1)) * 0.65); d = (d - n * d.dot(n)).normalized()
-            stick[gi] = abs(fu) < 1.5 and fv < -0.55 and rng.random() < 0.1   # 얼굴에 들러붙은 몇 가닥
+            stick[gi] = abs(fu) < 1.5 and fv < -0.45 and rng.random() < (0.24 if abs(fu) < 0.9 else 0.1)   # 이마와 눈 위로 들러붙은 젖은 앞머리
+            if stick[gi]: d = Mh.to_3x3() @ Vector((side.x * 0.15, -0.6, -1)).normalized(); d = (d - n * d.dot(n)).normalized()
         else:
             d = (r - hc); d = (d - n * d.dot(n)).normalized() if d.length > 0 else Vector((0, 0, -1))
             d = (d + Vector((0, 0, -0.6))).normalized()
@@ -470,7 +570,7 @@ def build_hair(style, seed, NG=420, CH=3, NP=18):
     # 띠(카드)로 만든다: 폭은 살결을 따라 눕고, 끝으로 갈수록 가늘어진다
     vs, uvs, fs, ws = [], [], [], []
     for si, (S, wmul) in enumerate(strands):
-        n = len(S); w0 = (0.006 + rng.random() * 0.006) * wmul; base = len(vs); u0 = rng.integers(0, 4) / 4
+        n = len(S); w0 = (0.007 + rng.random() * 0.007) * wmul; base = len(vs); u0 = rng.integers(0, 4) / 4
         for k in range(n):
             tdir = S[min(k + 1, n - 1)] - S[max(k - 1, 0)]; tdir /= np.linalg.norm(tdir) + 1e-9
             loc, nrm, _, _ = tree.find_nearest(Vector(S[k]), 0.2)
@@ -526,6 +626,15 @@ def build_hair(style, seed, NG=420, CH=3, NP=18):
 hair_far = build_hair('far', 7)
 hair_near = build_hair('near', 11)
 
+# 손끝에서 떨어지는 핏방울(hand 뼈에 붙는다)
+for p, side in BLOOD:
+    bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0016, radius2=0.0032, depth=0.05, location=p + Vector((0, 0, -0.022)))
+    b = bpy.context.active_object; b.name = 'drip'; b.data.materials.append(M_BLOOD)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.0036, location=p + Vector((0, 0, -0.048)))
+    b2 = bpy.context.active_object; b2.data.materials.append(M_BLOOD)
+    activate(b); b2.select_set(True); bpy.ops.object.join(); b = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    rig_fixed(b, lambda q, side=side: [(f'hand.{side}', 1.0)])
 # 눈에 맺히는 한 점의 빛(가까이 왔을 때만 런타임에서 켠다): head 뼈에 붙인다
 for k, c in zip((-1, 1), EYES):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.0022, location=c + Vector((k * 0.002, -0.0115, 0.004)))
