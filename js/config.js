@@ -2,7 +2,7 @@
 export const SAVE_KEY = 'blindspot.v1';
 
 export const CATEGORIES = [
-  { id: 'missing', label: '물체 소실', desc: '있던 물체가 사라짐' },
+  { id: 'missing', label: '물체 소실', desc: '있던 물체나 사람이 사라짐' },
   { id: 'moved',   label: '물체 변화', desc: '위치·방향·상태가 바뀜' },
   { id: 'extra',   label: '미확인 물체', desc: '없던 물체가 나타남' },
   { id: 'figure',  label: '미확인 인물', desc: '사람 또는 형체' },

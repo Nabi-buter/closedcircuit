@@ -130,7 +130,7 @@ const lobby = {
     } },
   ],
   extras: [
-    { id: 'doll', make: (root) => doll(root, 4.0, 0.45, -3.55, -PI / 2, 1.1) },
+    { id: 'doll', make: (root) => doll(root, 3.95, 0.45, -4.55, -PI / 2 + 0.3, 1.15) },
     { id: 'balloon', make: (root, R) => balloon(R, root, 0.3, 1.75, -6.3) },
     { id: 'shoes', make: (root) => shoes(root, 0.45, -3.4, 0.1) },
   ],
@@ -551,12 +551,12 @@ const parking = {
   objects: [
     { id: 'car', miss: true, alt: true, make: (root, R, alt) => (alt ? sedan(root, -5.95, -12.75, 0, 0xa8aca8, { plate: '34나 7281' }) : sedan(root, 5.95, -10.25, PI, 0xa8aca8, { plate: '34나 7281' })) },
     { id: 'cone', miss: true, alt: true, make: (root, R, alt) => cone(root, 1.7, -7.6, alt) },
-    { id: 'cart', alt: true, make: (root, R, alt) => (alt ? trolley(root, 0.5, -4.6, 0.7) : trolley(root, 3.9, -12.2, PI / 2)) },
+    { id: 'cart', alt: true, make: (root, R, alt) => (alt ? trolley(root, 0.3, -6.3, 0.75) : trolley(root, 4.3, -8.0, PI + 0.15)) },
   ],
   extras: [
     { id: 'balloon', make: (root, R) => balloon(R, root, 0.7, 1.35, -6.8) },
     { id: 'suitcase', make: (root) => suitcase(root, 0.8, -6.6, -0.3) },
-    { id: 'doll', make: (root) => doll(root, 2.45, 0, -8.55, -0.2, 1.2) },
+    { id: 'doll', make: (root) => doll(root, 2.2, 0, -6.6, -0.35, 1.25) },
   ],
   figures: [
     { from: [3.95, -8.35], to: [-1.1, -3.5], turn: -1.4 },
