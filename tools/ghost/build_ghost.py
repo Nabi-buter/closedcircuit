@@ -67,19 +67,8 @@ for s, k in (('L', 1), ('R', -1)):
     el = node(V(f'forearm.{s}'), (0.031, 0.028), a1)
     f1 = chain(el, [lerp(J[f'forearm.{s}'], J[f'hand.{s}'], t) for t in (0.2, 0.55, 0.9)], [(0.03, 0.026), (0.023, 0.019), (0.018, 0.013)])
     wr = node(V(f'hand.{s}'), (0.02, 0.012), f1)
-    palm = node(lerp(J[f'hand.{s}'], J[f'handtip.{s}'], 0.55) + Vector((0, -0.004, 0)), (0.028, 0.011), wr)
-    # 손가락: 길고 마디가 불거졌으며 손바닥 쪽(+Y, 몸 안쪽 뒤)으로 굽는다
-    base = V(f'handtip.{s}')
-    for f, (dx, L) in enumerate(((-0.022, 0.105), (-0.007, 0.122), (0.008, 0.118), (0.022, 0.096))):
-        x0 = base + Vector((dx * k * 0.0 + 0, dx, 0.012))
-        p = x0; prev = node(p, (0.0085, 0.0085), palm); d = Vector((0, 0, -1)); curl = 0
-        for kseg, sl in enumerate((0.45, 0.32, 0.23)):
-            curl += 0.32 + kseg * 0.12
-            d = Vector((0, math.sin(curl), -math.cos(curl)))
-            p = p + d * (L * sl); prev = node(p, (0.0075 - kseg * 0.0012, 0.0072 - kseg * 0.0012), prev)
-    th0 = node(V(f'hand.{s}') + Vector((-k * 0.012, -0.022, -0.035)), (0.011, 0.01), wr)
-    th1 = node(V(f'hand.{s}') + Vector((-k * 0.016, -0.04, -0.075)), (0.009, 0.008), th0)
-    node(V(f'hand.{s}') + Vector((-k * 0.014, -0.045, -0.105)), (0.007, 0.0065), th1)
+    # 손(손바닥·손가락)은 js/ghost.js에서 hand 뼈에 붙인다. 몸은 손바닥 속으로 가늘게 조금 들어가 끝난다(이음매가 보이지 않게)
+    node(lerp(J[f'hand.{s}'], J[f'handtip.{s}'], 0.35), (0.014, 0.008), wr)
     # 다리
     hp = node(V(f'thigh.{s}'), (0.085, 0.085), root)
     l1 = chain(hp, [lerp(J[f'thigh.{s}'], J[f'shin.{s}'], t) for t in (0.4, 0.8)], [(0.07, 0.072), (0.055, 0.056)])
@@ -421,12 +410,15 @@ def build_hair(style, seed, NG=420, CH=3, NP=18):
         r = Mh @ co; n = (Mh.to_3x3() @ nrm).normalized()
         if style == 'near':   # 가르마: 가운데에서 양옆으로, 머리 기준 아래로 빗겨 내린다
             lx = (co - HC).x; side = Vector((1 if lx >= 0 else -1, 0, 0))
-            d = Mh.to_3x3() @ (side * 0.75 + Vector((0, 0.15, -1)) * 0.65); d = (d - n * d.dot(n)).normalized()
+            back = 0.15 if gi < NG // 7 else 0.9   # 앞머리만 얼굴 옆으로, 나머지는 어깨 뒤로 넘어간다
+            d = Mh.to_3x3() @ (side * 0.75 + Vector((0, back, -1)) * 0.65); d = (d - n * d.dot(n)).normalized()
             stick[gi] = abs(fu) < 1.5 and fv < -0.55 and rng.random() < 0.1   # 얼굴에 들러붙은 몇 가닥
         else:
             d = (r - hc); d = (d - n * d.dot(n)).normalized() if d.length > 0 else Vector((0, 0, -1))
             d = (d + Vector((0, 0, -0.6))).normalized()
-        L = 0.62 + rng.random() * 0.28; Lseg[gi] = L / (NP - 1)
+        front = gi < NG // (4 if style == 'far' else 7)
+        L = (0.4 + rng.random() * 0.16 if style == 'far' else 0.5 + rng.random() * 0.15) if front else 0.62 + rng.random() * 0.28   # 앞머리는 가슴께까지
+        Lseg[gi] = L / (NP - 1)
         for k in range(NP): G[gi, k] = r + n * 0.002 + d * Lseg[gi] * k
     P, Pp = G.copy(), G.copy(); grav = np.array((0, 0, -9.8)) * (1 / 60) ** 2
     face_c = np.array(Mh @ face_point(0, 0.3, 1.05))
