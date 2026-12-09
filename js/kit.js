@@ -358,7 +358,7 @@ function drawFace(c, cx, cy, sx, sy, open, seed = 7) {
   c.strokeStyle = 'rgba(20,12,10,.35)'; c.lineWidth = 0.8;
   for (let i = 0; i < 14; i++) { let u = (r() - 0.5) * 1.8, v = -0.9 + r() * 1.6; c.beginPath(); c.moveTo(X(u), Y(v)); for (let q = 0; q < 5; q++) { u += (r() - 0.5) * 0.08; v += (r() - 0.3) * 0.06; c.lineTo(X(u), Y(v)); } c.stroke(); }
 }
-function faceMap() { // 구 UV에 맞춘 얼굴(u=0.25가 정면)
+export function faceMap() { // 구 UV에 맞춘 얼굴(u=0.25가 정면)
   return (faceT ||= ctex(1024, 512, (c, w, h) => {
     c.fillStyle = '#b3afa3'; c.fillRect(0, 0, w, h);
     drawFace(c, 256, 244, 150, 150, true);
@@ -415,7 +415,7 @@ function clumpTex(seed) {
 }
 // 더러워진 원피스: 아래로 갈수록 젖은 얼룩과 흙, 가슴께 검붉은 자국
 let dressT = null;
-function dressMap() {
+export function dressMap() {
   return (dressT ||= ctex(512, 512, (c, w, h) => {
     let s = 23; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     c.fillStyle = '#8c877a'; c.fillRect(0, 0, w, h);
@@ -437,7 +437,7 @@ function dressMap() {
 }
 // 핏기 없는 피부: 퍼렇게 비치는 정맥, 멍, 흙과 말라붙은 피가 흘러내린 자국
 let skinT = null, poolT = null;
-function skinMap() {
+export function skinMap() {
   return (skinT ||= ctex(256, 512, (c, w, h) => {
     let s = 41; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     c.fillStyle = '#b4b3aa'; c.fillRect(0, 0, w, h);
@@ -456,7 +456,7 @@ function skinMap() {
     }
   }));
 }
-function poolMap() {
+export function poolMap() {
   return (poolT ||= ctex(256, 256, (c, w, h) => {
     let s = 57; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     c.clearRect(0, 0, w, h);
@@ -478,7 +478,7 @@ function limb(parent, m, len, r0, r1, seg = 14) {
   return mesh(parent, new T.LatheGeometry(pts, seg), m);
 }
 // 머리 조각: 구의 UV(얼굴 텍스처 좌표)에 맞춰 눈두덩을 파고 코·광대를 세우고, 벌어진 입 안을 깊게 판다
-function skull(r) {
+export function skull(r) {
   const g = new T.SphereGeometry(r, 56, 42), P = g.attributes.position, U = g.attributes.uv;
   const G = (x, y, sx, sy) => Math.exp(-((x / sx) ** 2) - ((y / sy) ** 2));
   for (let i = 0; i < P.count; i++) {
@@ -495,6 +495,15 @@ function skull(r) {
     d += 0.03 * G(u, v - 1.25, 0.25, 0.12);           // 턱끝
     d -= 0.05 * G(au - 1.0, v + 0.3, 0.2, 0.4);       // 관자놀이
     P.setXYZ(i, P.getX(i) * (1 + d), P.getY(i) * (1 + d), P.getZ(i) * (1 + d));
+  }
+  // 머리 윤곽: 뒤통수는 둥글게 나오고, 아래로 갈수록 턱이 좁아지며 턱끝이 앞으로 나온다(구가 아니라 두개골처럼)
+  for (let i = 0; i < P.count; i++) {
+    let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const yy = y / r;
+    if (z < 0 && yy > -0.45) z *= 1.12 - 0.12 * Math.max(0, -yy);           // 뒤통수
+    if (yy < -0.15) { const t = Math.min(1, (-0.15 - yy) / 0.85); x *= 1 - 0.3 * t * t; if (z < 0) z *= 1 - 0.45 * t; }  // 턱선, 목 쪽으로 깎인 아래 뒤
+    if (yy > 0.55) x *= 1 - 0.08 * (yy - 0.55);                           // 정수리
+    x *= 1 - 0.06 * Math.exp(-((yy - 0.15) ** 2) / 0.05) * (z > 0 ? 0 : 1); // 귀 위 관자 평평하게
+    P.setXYZ(i, x, y, z);
   }
   g.computeVertexNormals();
   return g;

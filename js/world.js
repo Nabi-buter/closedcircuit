@@ -1,5 +1,6 @@
 // 3D 장면을 굽는 렌더러. 방마다 장면을 한 번 만들고, 이상 현상에 따라 보이기/위치만 바꿔 다시 찍는다.
-import { T, Rig, figure, facePlate, posture } from './kit.js';
+import { T, Rig, facePlate } from './kit.js';
+import { figure, posture } from './ghost.js';
 
 export const W = 640, H = 360;
 let renderer = null, env = null;

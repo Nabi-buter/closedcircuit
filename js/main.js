@@ -238,6 +238,7 @@ function resolveScan() {
     if (cam === sess.room) glitch = 1;
   } else {
     toast(`${room.cam}에서 보고된 이상을 찾지 못했습니다`, 'bad'); snd.bad(); glitch = Math.max(glitch, 0.5);
+    addLog('시스템', '오보 기록됨. 신호 감쇠가 빨라집니다.');
   }
 }
 

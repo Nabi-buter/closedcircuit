@@ -14,7 +14,7 @@ const H = (h, m = 0) => h + m / 60;
 
 // duration: 실제 초(00:00~06:00), spawn: 다음 이상 현상까지 [최소,최대]초
 // maxActive: 동시에 방치된 이상 현상이 이 수에 닿으면 실패
-// integrity: 신호 무결성(%/초). drain 평소 감소, per 이상 현상 하나당 추가 감소, restore 바른 보고 시 회복, wrong 오보 시 감소
+// integrity: 신호 무결성(%/초). drain 평소 감소, per 이상 현상 하나당 추가 감소, restore 바른 보고 시 회복, wrong 오보 한 번마다 늘어나는 기본 감소 속도(%/초, 그날 밤 내내 쌓인다)
 // events: at(시각)에 msg(메시지), sfx(소리), force(이상 현상), flicker(감시실 조명), addCam,
 //   ghost(깜짝 등장): flash(지금 화면에 한순간) | thumb(작은 화면에만) | look(그 카메라를 보는 순간) | sub(소리 없이 한 장면) |
 //   hand(렌즈를 내려치는 손) | blackout(정전) | self(CAM 07의 '당신'이 돌아본다) | osd(화면 글씨, text)
@@ -24,7 +24,7 @@ export const NIGHTS = [
   {
     n: 1, name: '첫째 밤', date: '11/14', duration: 300, grace: 24, spawn: [21, 32],
     maxActive: 6, figureLimit: 0,
-    integrity: { drain: 0.06, per: 0.3, restore: 11, wrong: 10 },
+    integrity: { drain: 0.06, per: 0.3, restore: 11, wrong: 0.045 },
     kinds: { missing: 3, moved: 3, extra: 2, light: 1 },
     cams: [0, 1, 2, 3, 4, 5],
     brief: {
@@ -35,7 +35,7 @@ export const NIGHTS = [
         '모든 카메라를 돌아가며 확인하고, 평소와 다른 점이 보이면 즉시 보고하십시오.',
         '사라진 물건, 옮겨진 물건, 없던 물건, 꺼진 조명. 사소해 보여도 보고하십시오.',
         '신호 무결성은 시간이 지나면 조금씩 떨어지고, 이상 현상을 방치하면 더 빨리 떨어집니다. 바르게 보고하면 회복됩니다.',
-        '잘못된 보고는 신호 무결성을 깎습니다. 확실할 때만 보고하십시오.',
+        '잘못 보고할 때마다 신호 무결성이 떨어지는 속도가 빨라지고, 그날 밤 내내 되돌아오지 않습니다. 확실할 때만 보고하십시오.',
         '근무 시작 직후, 각 카메라의 평소 모습을 기억해 두십시오.',
       ],
     },
@@ -55,7 +55,7 @@ export const NIGHTS = [
   {
     n: 2, name: '둘째 밤', date: '11/15', duration: 330, grace: 16, spawn: [15, 25],
     maxActive: 6, figureLimit: 70, watchVanish: [6, 8], scareHit: 30,
-    integrity: { drain: 0.07, per: 0.32, restore: 10, wrong: 10 },
+    integrity: { drain: 0.07, per: 0.32, restore: 10, wrong: 0.05 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 2, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
     brief: {
@@ -92,7 +92,7 @@ export const NIGHTS = [
   {
     n: 3, name: '마지막 밤', date: '11/16', duration: 360, grace: 14, spawn: [14, 23],
     maxActive: 6, figureLimit: 66, watchVanish: [6, 8], scareHit: 34,
-    integrity: { drain: 0.08, per: 0.34, restore: 10, wrong: 12 },
+    integrity: { drain: 0.08, per: 0.34, restore: 10, wrong: 0.055 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 3, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
     brief: {
