@@ -54,7 +54,7 @@ export const NIGHTS = [
   },
   {
     n: 2, name: '둘째 밤', date: '11/15', duration: 330, grace: 16, spawn: [15, 25],
-    maxActive: 6, figureLimit: 70, watchVanish: [3, 6], scareHit: 30,
+    maxActive: 6, figureLimit: 70, watchVanish: [1.5, 2.5], scareHit: 30,
     integrity: { drain: 0.07, per: 0.32, restore: 10, wrong: 0.05 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 2, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],
@@ -66,7 +66,7 @@ export const NIGHTS = [
         '오늘부터 영상 장애가 보고되고 있습니다. 화면이 뒤집히거나 시간이 멈추면 보고하십시오.',
         '사람의 형체가 보이면 오래 두지 마십시오.',
         '그것은 아무도 보지 않을 때 카메라 쪽으로 다가옵니다.',
-        '그렇다고 너무 오래 쳐다보지도 마십시오.',
+        '그렇다고 쳐다보고 있지도 마십시오. 확인했으면 바로 다른 화면으로 넘기십시오.',
       ],
     },
     events: [
@@ -91,7 +91,7 @@ export const NIGHTS = [
   },
   {
     n: 3, name: '마지막 밤', date: '11/16', duration: 360, grace: 14, spawn: [14, 23],
-    maxActive: 6, figureLimit: 66, watchVanish: [3, 6], scareHit: 34,
+    maxActive: 6, figureLimit: 66, watchVanish: [1.5, 2.5], scareHit: 34,
     integrity: { drain: 0.08, per: 0.34, restore: 10, wrong: 0.055 },
     kinds: { missing: 3, moved: 3, extra: 2, figure: 3, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5],

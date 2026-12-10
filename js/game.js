@@ -36,7 +36,7 @@ export class Session {
     }
     // 정해진 이상 현상: 이미 다른 이상이 있는 카메라를 덮어쓰지 않는다(바르게 보고했는데 그 사이 바뀌어 오보가 되는 일이 없게)
     if (!this.hold) this.forced = this.forced.filter((f) => (this.anoms.has(f.cam) ? true : (this.spawn(f.cam, f.kind), false)));
-    const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [3, 6];
+    const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [1.5, 2.5];
     for (const an of [...this.anoms.values()]) {
       if (an.kind !== 'figure') continue;
       // 보고서를 쓰거나 보고를 확인하는 동안에는 멈춘다(바르게 보고했는데 그 사이 튀어나와 오보가 되는 일이 없게)

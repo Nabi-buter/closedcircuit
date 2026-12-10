@@ -1,7 +1,7 @@
 // CCTV 영상 렌더러.
 // 1) 굽기(bake): 3D 장면을 찍고 색보정+흐림까지 한 장으로 만들어 캐시(정적 장면이므로 매 프레임 다시 찍을 필요가 없다)
 // 2) 출력(present): 광각 왜곡 → 반전/찢김 → 노이즈 → 롤링 바 → 비네팅 → OSD
-import { W, H, renderRoom, prepare } from './world.js';
+import { W, H, renderRoom, prepare, ghostHand, ghostPortrait } from './world.js';
 import { tex } from './tex.js';
 import { handImage, smearImage } from './kit.js';
 import { loadGhost } from './ghost.js';
@@ -48,6 +48,7 @@ export class Feed {
   async preload(rooms, onStep) {
     const breath = () => new Promise((r) => requestAnimationFrame(() => r()));
     await loadGhost(); // 그것의 3D 모델
+    try { ghostHand(); ghostPortrait(); } catch (e) { console.error(e); } // 렌즈에 붙는 손·모니터에 비치는 얼굴 그림을 미리 만든다
     for (let i = 0; i < rooms.length; i++) {
       await prepare(rooms[i]); await breath();
       this.get(rooms[i], null, 0); await breath();
@@ -116,7 +117,7 @@ export class Feed {
     // 렌즈에 남은 피 얼룩 / 렌즈에 붙은 손(초점이 안 맞아 뿌옇다)
     if (opt.smear > 0) { const sm = smearImage(), sx = opt.smearX ?? 0.6; ctx.globalAlpha = Math.min(1, opt.smear) * 0.7; ctx.drawImage(sm, cw * (sx - 0.22), -ch * 0.05 + (1 - Math.min(1, opt.smear)) * ch * 0.05, cw * 0.44, ch * 1.05); ctx.globalAlpha = 1; }
     if (opt.hand) {
-      const hi = handImage(), h = opt.hand, hw = cw * 0.58 * h.s, hh = hw * (hi.height / hi.width);
+      const hi = ghostHand() || handImage(), h = opt.hand, hw = cw * 0.58 * h.s, hh = hw * (hi.height / hi.width);
       ctx.save(); ctx.globalAlpha = h.a;
       ctx.translate(cw * h.x, ch * (0.5 + h.y)); ctx.rotate(h.rot || 0); ctx.drawImage(hi, -hw / 2, -hh * 0.55, hw, hh); ctx.restore();
     }
