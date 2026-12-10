@@ -44,6 +44,7 @@
         <li>사람의 형체는 보지 않는 사이 카메라로 다가온다. 지켜보고 있어도 안 된다. 보이면 바로 다른 화면으로 넘기고, 보고한다.</li>
         <li>잠깐 비쳤다가 사라지는 것(스쳐 가는 형체, 렌즈에 붙었다 떨어지는 손, 화면에 뜨는 글씨, 정전)은 <b>보고하지 않는다.</b> 화면에 남아 있는 이상만 보고한다.</li>
         <li class="keys-nm">나이트메어: 카메라를 돌려 화면 밖까지 살핀다. 색이나 크기가 바뀐 물건, 바닥에 생긴 발자국도 보고한다. 카메라를 돌려 형체를 화면 밖에 두는 것은 보지 않는 것이다.</li>
+        <li class="keys-nm">나이트메어: 감시실 문손잡이 소리가 들리면 <b>CAM 00을 보면서 문을 잠근다</b>(<kbd>L</kbd>). 문이 끝까지 열리면 그것이 들어온다. 이것은 보고 대상이 아니다.</li>
         <li>06:00까지 자리를 지킨다.</li>
       </ol>
       <table class="keys">
@@ -52,6 +53,7 @@
         <tr><td><kbd>R</kbd> 또는 <kbd>Space</kbd></td><td>이상 현상 보고</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>일시 정지</td></tr>
         <tr class="keys-nm"><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 또는 화면 끌기</td><td>카메라 방향 돌리기 (나이트메어)</td></tr>
+        <tr class="keys-nm"><td><kbd>L</kbd></td><td>감시실 문 잠금 (나이트메어, CAM 00을 볼 때)</td></tr>
       </table>
       <button class="ghost" data-close>닫기</button>
     </div>
@@ -118,6 +120,7 @@
           <div class="meter-bar"><i id="integrity-bar"></i></div>
         </div>
         <button id="btn-report" class="report">이상 현상 보고 <kbd>R</kbd></button>
+        <button id="btn-lock" class="lock" hidden>감시실 문 잠금 <kbd>L</kbd></button>
         <div class="log" id="log" aria-live="polite"></div>
       </aside>
     </main>

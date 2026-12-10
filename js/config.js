@@ -48,10 +48,8 @@ export const NIGHTS = [
       { at: H(1, 20), msg: ['관리팀', '지하 주차장 CAM 06 화질은 원래 좀 안 좋습니다.'] },
       { at: H(2, 50), sfx: 'knock' },
       { at: H(3, 0), msg: ['관리팀', '방금 그 소리는 배관입니다. 신경 쓰지 마세요.'] },
-      { at: H(2, 10), ghost: 'sub' },
       { at: H(3, 35), ghost: 'thumb' },
       { at: H(4, 40), sfx: 'handle' },
-      { at: H(5, 25), ghost: 'hand' },
       { at: H(4, 10), sfx: 'steps' },
       { at: H(5, 0), msg: ['관리팀', '한 시간 남았습니다. 수고 많으십니다.'] },
     ],
@@ -136,6 +134,7 @@ export const NIGHTS = [
   {
     n: 4, nightmare: true, name: '나이트메어', date: '11/17', duration: 420, grace: 10, spawn: [10, 16],
     maxActive: 7, figureLimit: 56, watchVanish: [1.5, 2.5], scareHit: 34,
+    intrude: { first: 55, every: [45, 75], time: 11, hit: 30 }, // 감시실 침입: 문이 열리기 시작하면 11초 안에 CAM 00을 보고 잠가야 한다
     integrity: { drain: 0.08, per: 0.27, restore: 9, wrong: 0.06 },
     kinds: { missing: 3, moved: 3, extra: 2, color: 3, size: 2, trace: 2, figure: 3, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5, 7, 8, 9, 6], // 감시실(CAM 00)은 맨 아래
@@ -147,6 +146,7 @@ export const NIGHTS = [
         '모든 카메라는 이제 방향을 돌릴 수 있습니다. 화면에 보이는 곳이 전부가 아닙니다.',
         '물건의 색이나 크기가 바뀌는 일이 있습니다. 바닥에 없던 발자국이 생기기도 합니다. 모두 보고하십시오.',
         '그것은 화면 밖에서도 다가옵니다. 카메라를 돌려 외면하는 것도 보지 않는 것입니다.',
+        '감시실 문손잡이가 돌아가는 소리가 들리면 CAM 00을 보고 즉시 문을 잠그십시오(L). 문은 감시실 화면을 보고 있을 때만 잠깁니다. 이것은 보고 대상이 아닙니다.',
         '어젯밤 근무자는 아직 연락이 되지 않습니다.',
       ],
     },

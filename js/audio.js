@@ -231,6 +231,18 @@ export class Sound {
     this.noise(0.07, { f: 1400, q: 1.2, peak: 0.35, a: 0.002 });
     this.noise(0.25, { f: 900, q: 6, peak: 0.08, at: 0.01, rev: 0.4 });
   }
+  // 녹슨 경첩이 천천히 삐걱이며 문이 열린다
+  creak(dur = 1.6) {
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime;
+    for (let i = 0; i < 3; i++) { const o = ac.createOscillator(); o.type = 'sawtooth'; const f0 = 180 + i * 70 + Math.random() * 40; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.5, t + dur * 0.4); o.frequency.linearRampToValueAtTime(f0 * 0.8, t + dur);
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + i * 400; bp.Q.value = 6; o.connect(bp); this.out(bp, t, dur * 0.3, 0.05, dur, 0.35); o.start(t); o.stop(t + dur + 0.1); }
+  }
+  // 문을 쾅 닫고 잠금쇠를 돌린다
+  slam() {
+    this.noise(0.18, { type: 'lowpass', f: 180, q: 1, peak: 1 });
+    this.tone(55, 0.4, { peak: 0.5, slide: 35, a: 0.002 });
+    this.noise(0.04, { f: 3200, q: 4, peak: 0.25, at: 0.32 }); this.noise(0.05, { f: 2200, q: 5, peak: 0.22, at: 0.4 });
+  }
   // 손이 렌즈를 긁으며 미끄러져 내려간다
   squeak(dur = 1.2) {
     const ac = this.ac; if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(); o.type = 'sawtooth';

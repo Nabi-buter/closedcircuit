@@ -234,7 +234,7 @@ export function door(R, parent, x, y, z, ry, o = {}) {
   slab(g, M('voidside', { color: 0x0c0c0b, rough: 1 }), -w / 2, 0, -0.5, -w / 2 + 0.01, h, 0);
   slab(g, M('voidside', { color: 0x0c0c0b, rough: 1 }), w / 2 - 0.01, 0, -0.5, w / 2, h, 0);
   slab(g, M('voidside', { color: 0x0c0c0b, rough: 1 }), -w / 2, h - 0.01, -0.5, w / 2, h, 0);
-  const hinge = grp(g, -w / 2, 0, 0.01, o.open ? -(o.open === true ? 1.0 : o.open) : 0);
+  const hinge = grp(g, -w / 2, 0, 0.01, o.open ? -(o.open === true ? 1.0 : o.open) : 0); hinge.userData.hinge = true;
   const leaf = grp(hinge, w / 2, 0, 0);
   const lm = o.mat ?? M('doorpaint', { color: 0x5f6258, rough: 0.55, tex: 'metal', bump: 0.15 });
   box(leaf, lm, w - 0.01, h - 0.01, 0.045, 0, 0, 0);

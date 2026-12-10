@@ -243,10 +243,26 @@ const hooks = {
     snd.scream(0, 1.25); snd.sting(); $('#s-game').classList.add('shake');
     addLog('시스템', `${ROOMS[cam].cam} 신호 간섭`);
   },
+  // 감시실 침입: 손잡이 소리 → (절반쯤) 문이 삐걱 열리고 기록이 남는다 → 끝까지 두면 들어와 튀어나온다
+  intrude(st) {
+    if (st === 'start') { snd.handle(); setTimeout(() => snd.handle(), 1600); }
+    else if (st === 'mid') { snd.creak(1.8); addLog('시스템', 'CAM 00 감시실 출입문 열림 감지'); }
+    else if (st === 'fail') { snd.creak(0.6); hooks.scare(SEC); addLog('시스템', '감시실 출입문 개방 상태로 방치됨'); }
+  },
   spawned(an) { if (an.cam !== sess.room && Math.random() < 0.6) snd.cue(an.kind); },
   sees(an) { return !viewMode.nm || inView(ROOMS[an.cam], an); },
 };
 
+// 감시실 문 잠금(나이트메어)
+function lockDoor() {
+  if (!sess || mode !== 'play' || !sess.cfg.intrude) return;
+  const r = sess.lock();
+  if (r === 'ok') { snd.slam(); glitch = Math.max(glitch, 0.3); addLog('시스템', '감시실 출입문 잠김'); toast('감시실 문을 잠갔습니다', 'good'); }
+  else if (r === 'far') { snd.bad(); toast('문은 CAM 00 감시실 화면을 보면서만 잠글 수 있습니다', 'bad'); }
+  else if (r === 'none') { snd.click(); toast('감시실 문은 이미 잠겨 있습니다', 'bad'); }
+}
+$('#btn-lock').addEventListener('click', lockDoor);
+const shown = (r, an) => (r === SEC && sess.intr ? { kind: 'intrude', p: sess.intr.p } : an); // 침입 중인 감시실 화면
 function begin() {
   if ($('#btn-go').disabled) return;
   snd.init(); snd.click();
@@ -255,7 +271,7 @@ function begin() {
   $('#s-game').classList.remove('dying');
   $('#log').innerHTML = '';
   $('#night-label').textContent = `${sess.cfg.date} · ${sess.cfg.name}`;
-  buildCams();
+  buildCams(); $('#btn-lock').hidden = !sess.cfg.intrude;
   pans.clear(); held.clear();
   addLog('시스템', `감시 시스템 가동. 카메라 ${sess.cams.length}대 연결됨.${sess.cfg.nightmare ? ' 원격 방향 조절 사용 가능.' : ''}`);
   mode = 'play'; show('s-game'); snd.static(0.5, 0.18);
@@ -489,14 +505,14 @@ function gameFrame(dt) {
   const opt = { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: gl.draw || false, hand: hv, smear: sm ? sm.a : 0, smearX: sm ? sm.x : 0, prints: sm?.prints };
   if (gl.draw === 'self' && ghost) { const k = Math.min(1, (4.5 - ghost.show) / 3.2), e = k * k * (3 - 2 * k); opt.zoom = { s: 1 + e * 1.9, x: 0.5, y: 0.46 }; }
   if (gl.draw === 'sub') { feed.present(feedCtx, ROOMS[ri], { kind: 'scare', mode: 'face' }, clock, osd, { glitch: 0.1 }); frameT = 0; }
-  else if (!jump && frameDue(dt, glitch > 0.6 || gl.start || !!hv || !!osdMsg || gl.draw === 'self' || (panned && frameT > 0.04))) feed.present(feedCtx, ROOMS[ri], view(an), clock, osd, opt);
+  else if (!jump && frameDue(dt, glitch > 0.6 || gl.start || !!hv || !!osdMsg || gl.draw === 'self' || (panned && frameT > 0.04))) feed.present(feedCtx, ROOMS[ri], shown(ri, view(an)), clock, osd, opt);
   thumbT -= dt;
   if (thumbT <= 0 && thumbs.length) {
     thumbT = 0.07;
     const i = thumbI++ % thumbs.length, r = sess.cams[i];
     const tg = ghost && ghost.type === 'thumb' && ghost.cam === r && r !== ri;
     const ts = smear[r];
-    feed.present(thumbs[i], ROOMS[r], view(sess.anoms.get(r)), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg, smear: ts ? ts.a : 0, smearX: ts ? ts.x : 0, prints: ts?.prints });
+    feed.present(thumbs[i], ROOMS[r], shown(r, view(sess.anoms.get(r))), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg, smear: ts ? ts.a : 0, smearX: ts ? ts.x : 0, prints: ts?.prints });
   }
   $('#clock').textContent = hm(sess.hour);
   meterT -= dt;
@@ -626,6 +642,7 @@ window.addEventListener('keydown', (e) => {
     else if (c === 'ArrowRight') select((sess.cur + 1) % sess.cams.length);
     else if (c === 'ArrowLeft') select((sess.cur - 1 + sess.cams.length) % sess.cams.length);
     else if (c === 'KeyR' || c === 'Space') { e.preventDefault(); openReport(); }
+    else if (c === 'KeyL') lockDoor();
     else if (c === 'Escape') pause(true);
   } else if (mode === 'report') {
     if (digit && +digit >= 1 && +digit <= kinds().length) { repKind = kinds()[+digit - 1].id; snd.write(0.3); renderReport(); }

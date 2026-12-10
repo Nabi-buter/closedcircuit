@@ -4,6 +4,7 @@ import { ROOMS } from './rooms.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const SEC = ROOMS.findIndex((r) => r.id === 'security');
 
 export class Session {
   constructor(n, hooks, speed = 1) {
@@ -15,6 +16,8 @@ export class Session {
     this.forced = []; // 대본에 정해진(아직 나타나지 못한) 이상 현상
     this.stats = { found: 0, wrong: 0, spawned: 0 };
     this.integrity = 100; // 신호 무결성(%)
+    // 감시실 침입(나이트메어): 그것이 감시실 문을 열고 들어온다. CAM 00을 보면서 문을 잠가야 한다
+    this.intr = null; this.intrT = this.cfg.intrude ? this.cfg.intrude.first : Infinity; this.lockCd = 0;
     this.done = false;
   }
   get hour() { return Math.min(6, (this.t / this.cfg.duration) * 6); }
@@ -35,7 +38,7 @@ export class Session {
       this.next = rnd(a, b) * (1 - 0.35 * p);
     }
     // 정해진 이상 현상: 이미 다른 이상이 있는 카메라를 덮어쓰지 않는다(바르게 보고했는데 그 사이 바뀌어 오보가 되는 일이 없게)
-    if (!this.hold) this.forced = this.forced.filter((f) => (this.anoms.has(f.cam) ? true : (this.spawn(f.cam, f.kind, f.target), false)));
+    if (!this.hold) this.forced = this.forced.filter((f) => (this.anoms.has(f.cam) || (this.intr && f.cam === SEC) ? true : (this.spawn(f.cam, f.kind, f.target), false)));
     const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [1.5, 2.5];
     for (const an of [...this.anoms.values()]) {
       if (an.kind !== 'figure') continue;
@@ -57,6 +60,26 @@ export class Session {
       }
     }
     if (this.done) return;
+    this.lockCd = Math.max(0, this.lockCd - dt);
+    const C = this.cfg.intrude;
+    if (C && !this.hold) {
+      const dts = dt * this.speed;
+      if (!this.intr) {
+        this.intrT -= dts;
+        if (this.intrT <= 0) { // 감시실에 다른 이상이 있으면 조금 뒤로 미룬다(문 이상과 겹치지 않게)
+          if (this.anoms.has(SEC)) this.intrT = 6;
+          else { this.intr = { p: 0, mid: false }; this.hooks.intrude && this.hooks.intrude('start'); }
+        }
+      } else {
+        this.intr.p = Math.min(1, this.intr.p + dts / C.time);
+        if (this.intr.p > 0.55 && !this.intr.mid) { this.intr.mid = true; this.hooks.intrude && this.hooks.intrude('mid'); }
+        if (this.intr.p >= 1) {
+          this.intr = null; this.intrT = rnd(...C.every); this.stats.scares = (this.stats.scares ?? 0) + 1;
+          this.integrity = Math.max(0, this.integrity - C.hit);
+          this.hooks.intrude && this.hooks.intrude('fail');
+        }
+      }
+    }
     // 신호 무결성: 평소에도 조금씩, 방치된 이상 현상 수에 비례해 더 빨리 떨어진다
     const I = this.I;
     this.integrity = Math.max(0, this.integrity - dt * this.speed * (I.drain + (this.wrongDrain ?? 0) + I.per * this.anoms.size));
@@ -92,7 +115,7 @@ export class Session {
   spawn(forceCam, forceKind, forceTarget) {
     let cam = forceCam;
     if (cam == null) {
-      const free = this.cams.filter((c) => !this.anoms.has(c));
+      const free = this.cams.filter((c) => !this.anoms.has(c) && !(this.intr && c === SEC));
       if (!free.length) return;
       cam = pick(free);
       // 지금 보고 있는 화면에서 갑자기 바뀌는 일은 드물게
@@ -126,6 +149,13 @@ export class Session {
     this.stats.wrong++; this.wrongDrain = (this.wrongDrain ?? 0) + this.I.wrong; return false;
   }
 
+  // 문 잠금: 침입 중이고 감시실(CAM 00)을 보고 있을 때만 잠긴다. 아무것도 없을 때 누르면 잠깐 다시 누를 수 없다
+  lock() {
+    if (this.lockCd > 0) return 'cool';
+    if (!this.intr) { this.lockCd = 3; return 'none'; }
+    if (this.room !== SEC) return 'far';
+    this.intr = null; this.intrT = rnd(...this.cfg.intrude.every); this.stats.locks = (this.stats.locks ?? 0) + 1; return 'ok';
+  }
   fail(reason, cam) { this.done = true; this.hooks.fail(reason, cam, this.summary()); }
   summary() {
     const s = this.stats, missed = this.anoms.size;

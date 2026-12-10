@@ -31,6 +31,7 @@ export class Feed {
     if (!an || an.kind === 'camera') return room.id;
     if (an.kind === 'light') return Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86 ? room.id : room.id + '|dark';
     if (an.kind === 'scare') return `${room.id}|scare:${an.mode}${an.mode === 'face' ? ':' + (an.st ?? 2) : ''}${an.dark ? '|dark' : ''}`;
+    if (an.kind === 'intrude') return `${room.id}|in:${Math.round(an.p * 12)}`;
     if (an.kind === 'figure') return `${room.id}|f${an.target}:${Math.round((an.p || 0) * 20)}:${an.p > 0.45 ? 'e' : ''}`;
     return `${room.id}|${an.kind}:${an.target}${an.k ? ':' + an.k : ''}`;
   }

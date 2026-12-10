@@ -154,6 +154,9 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 .report { min-height: 52px; background: #161a15; border: 1px solid #39443a; font-weight: 600; font-size: 16px; display: flex; justify-content: center; align-items: center; gap: 10px; }
 .report:hover:not(:disabled) { background: #1d231c; border-color: var(--phos); }
 .report:disabled { opacity: .45; cursor: wait; }
+.lock { min-height: 40px; background: #1a1414; border: 1px solid #4a3434; font-weight: 600; font-size: 14px; display: flex; justify-content: center; align-items: center; gap: 10px; }
+.lock:hover { background: #231a1a; border-color: #b04a3a; }
+.lock[hidden] { display: none; }
 .log { flex: 1; min-height: 80px; overflow: auto; border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; font: 13px/1.5 var(--sys); display: flex; flex-direction: column; gap: 6px; }
 .log p { margin: 0; color: #9ea79a; }
 .log p b { color: var(--ink); font-weight: 700; }

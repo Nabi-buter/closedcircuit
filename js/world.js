@@ -88,6 +88,17 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
   }
   if (!(an && an.kind === 'scare' && an.mode === 'face')) b.ghost.visible = false;
   if (b.self) b.self.visible = false;
+  // 감시실 침입(나이트메어): 문이 조금씩 열리고, 그 틈으로 그것이 들어온다
+  if (room.id === 'security') {
+    const ip = an && an.kind === 'intrude' ? Math.round(an.p * 12) / 12 : 0, d = b.objs.get('door');
+    if (d) d[0].traverse((o) => { if (o.userData.hinge) o.rotation.y = -Math.min(1, ip * 2.4) * 0.95; });
+    if (ip > 0.12) {
+      const g = b.ghost, k = (ip - 0.12) / 0.88, u = Math.max(0, (k - 0.45) / 0.55), x = k < 0.45 ? 2.72 - 0.72 * (k / 0.45) : 2.0 - 1.25 * u, z = -1.9 - 0.65 * u; // 문틈 → 문 안쪽 → 의자 뒤로
+      g.position.set(x, 0, z); g.rotation.y = Math.atan2(b.cam.position.x - x, b.cam.position.z - z) - 0.5 * (1 - k);
+      const t0 = g.userData.pose?.tilt; if (g.userData.pose) g.userData.pose.tilt = k > 0.55 ? -0.2 : 0.35; posture(g, 3 + Math.round(k * 4)); if (g.userData.pose) g.userData.pose.tilt = t0;
+      g.visible = true;
+    }
+  }
   if (glimpse === 'self' && b.self) { b.self.visible = true; const y = b.objs.get('you'); if (y) y[0].visible = false; }
   else if (glimpse && room.glimpse) { // 지정된 자리에 서서 카메라를 올려다본다('near'면 카메라 바로 앞에)
     let [x, z] = room.glimpse; const g = b.ghost;
