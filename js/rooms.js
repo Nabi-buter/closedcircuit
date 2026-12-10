@@ -3,7 +3,7 @@
 // extras: 원래 없던 물체, figures: 정체불명의 인물이 나타나 다가오는 경로(from → to, 바닥 x,z)
 // lights: 비어 있지 않으면 정전 이상 현상이 가능하다
 import {
-  T, M, MAT, grp, box, slab, cyl, ball, lathe, rod, plane, sign, decal, ctex, shell, troffer, batten, door,
+  T, M, MAT, grp, mesh, box, slab, cyl, ball, lathe, rod, plane, sign, decal, ctex, shell, troffer, batten, door,
   chair, desk, monitor, keyboard, mug, papers, plant, bin, doll, balloon, shoes, suitcase, bucket, cone, cardboard,
   clock, shelving, sedan, mannequin, seated,
 } from './kit.js';
@@ -102,7 +102,27 @@ const lobby = {
     for (const [x, z, sh] of [[-2, -3, true], [2, -3, false], [-2, -7.2, false], [2, -7.2, true], [0, -9.8, false]]) troffer(R, root, x, 3.2, z, 1.2, 0.6, { shadow: sh, i: 24 });
   },
   objects: [
-    { id: 'poster', miss: true, alt: true, make(root, R, alt) {
+    // ── 나이트메어: 돌려 봐야 보이는 곳(왼쪽 벽 앞쪽: 자판기, 오른쪽 벽 앞쪽: 우편함·AED)
+    { id: 'vending', alt: true, nm: true, tint: 0x2a8a4a, make(root, R, alt) {
+      const g = alt ? grp(root, -3.75, 0, -1.9, PI / 2 + 0.35) : grp(root, -4.08, 0, -1.6, PI / 2);
+      box(g, M('vend', { color: 0xa83228, rough: 0.4, metal: 0.2 }), 0.9, 1.85, 0.75, 0, 0, 0, { r: 0.02 });
+      slab(g, R.em(0xe8f0e0, 0.55), -0.4, 0.75, 0.376, 0.18, 1.7, 0.38);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) box(g, M('vcan' + (i + j) % 3, { color: [0xc23a2a, 0x2a5aa8, 0xd8d0b0][(i + j) % 3], rough: 0.3 }), 0.08, 0.13, 0.04, -0.33 + j * 0.15, 0.8 + i * 0.22, 0.36);
+      box(g, MAT.black, 0.5, 0.18, 0.04, -0.1, 0.18, 0.37); box(g, MAT.plastic, 0.12, 0.3, 0.03, 0.3, 1.0, 0.38);
+      return g;
+    } },
+    { id: 'mailbox', alt: true, nm: true, tint: 0x2a6ad0, make(root, R, alt) {
+      const g = grp(root, 4.48, 1.15, -1.5, -PI / 2), m = M('mail', { color: 0x9a9890, rough: 0.4, metal: 0.5, tex: 'metal', bump: 0.1 });
+      box(g, m, 0.9, 0.6, 0.25, 0, 0, 0.12);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const ox = -0.33 + j * 0.22, oy = 0.06 + i * 0.19; if (alt && i === 1 && j === 2) { const d = grp(g, ox - 0.1, oy, 0.25, -1.3); box(d, m, 0.2, 0.16, 0.01, 0.1, 0, 0); slab(g, MAT.black, ox - 0.09, oy + 0.01, 0.2, ox + 0.09, oy + 0.15, 0.245); ball(g, MAT.paper, 0.05, ox, oy + 0.04, 0.24, 1.4, 0.3, 1, 6); } else { box(g, M('mailslot', { color: 0x3a3a38, rough: 0.5 }), 0.18, 0.012, 0.005, ox, oy + 0.12, 0.25); } }
+      return g;
+    } },
+    { id: 'aed', miss: true, nm: true, tint: 0xb03030, make(root) {
+      const g = grp(root, 4.48, 1.15, -2.55, -PI / 2); box(g, M('aedbox', { color: 0x2a7a4a, rough: 0.4 }), 0.42, 0.46, 0.16, 0, 0, 0.08, { r: 0.015 });
+      sign(g, 0.3, 0.12, 300, (c, w, h) => { c.fillStyle = '#e8f0e8'; c.fillRect(0, 0, w, h); txt(c, 'AED', w / 2, h / 2 + 2, h * 0.7, '#1a5a32'); }, 0, 0.3, 0.161);
+      return g;
+    } },
+    { id: 'poster', miss: true, alt: true, tint: 0x3a6ad0, make(root, R, alt) {
       return sign(root, 0.7, 0.98, 300, (c, w, h) => {
         c.fillStyle = '#d8d0b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#7a2a22'; c.fillRect(10, 10, w - 20, 40);
         txt(c, '비상 대피 안내도', w / 2, 31, 22, '#efe8d8');
@@ -114,9 +134,9 @@ const lobby = {
       }, -2.9, 1.6, -10.985, 0, { rz: alt ? PI : 0 });
     } },
     { id: 'clock', miss: true, make: (root) => clock(root, 2.6, 2.4, -11, 0, 0.22) },
-    { id: 'plant', miss: true, alt: true, make: (root, R, alt) => (alt ? plant(root, 1.2, -6.2, 1.15) : plant(root, 3.85, -9.9, 1.25)) },
-    { id: 'bin', alt: true, make: (root, R, alt) => bin(root, -2.05, -5.4, alt) },
-    { id: 'umbrella', miss: true, make(root) {
+    { id: 'plant', miss: true, alt: true, tint: 0xa02a2a, make: (root, R, alt) => (alt ? plant(root, 1.2, -6.2, 1.15) : plant(root, 3.85, -9.9, 1.25)) },
+    { id: 'bin', alt: true, tint: 0x2a8a4a, make: (root, R, alt) => bin(root, -2.05, -5.4, alt) },
+    { id: 'umbrella', miss: true, tint: 0xc0a020, make(root) {
       const g = grp(root, 1.85, 0, -10.55);
       lathe(g, MAT.dsteel, [[0, 0], [0.13, 0], [0.13, 0.5], [0.125, 0.5], [0.125, 0.01], [0, 0.01]], 0, 0, 0, 20);
       const cols = [0x1a1f2b, 0x3a1a1a, 0x1c1c1c];
@@ -130,6 +150,7 @@ const lobby = {
     } },
   ],
   extras: [
+    { id: 'umbrella2', nm: true, make(root) { const g = grp(root, -3.5, 0.02, -2.6, 0.6); g.rotation.z = 1.35; lathe(g, M('umbo', { color: 0x2a2f3a, rough: 0.6, side: T.DoubleSide }), [[0, 0.5], [0.3, 0.38], [0.48, 0.25], [0.5, 0.22]], 0, 0, 0, 8); rod(g, MAT.plastic, 0.008, [0, 0.5, 0], [0, -0.3, 0]); return g; } },
     { id: 'doll', make: (root) => doll(root, 3.95, 0.45, -4.55, -PI / 2 + 0.3, 1.15) },
     { id: 'balloon', make: (root, R) => balloon(R, root, 1.35, 2.15, -6.1, 1.4) },
     { id: 'shoes', make: (root) => shoes(root, 0.45, -3.4, 0.1) },
@@ -164,8 +185,19 @@ const corridor = {
     for (const [z, sh] of [[-2.6, true], [-6.6, false], [-10.6, true], [-14.6, false], [-18.6, false], [-22.6, false]]) batten(R, root, 0, 2.7, z, 1.2, PI / 2, { up: 1.2, shadow: sh, i: 24 });
   },
   objects: [
-    { id: 'door', alt: true, make: (root, R, alt) => door(R, root, 1.2, 0, -6.5, -PI / 2, { window: true, open: alt ? 0.7 : 0, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '202', w / 2, h / 2 + 2, h * 0.6, '#2a2a26'); } }) },
-    { id: 'ext', miss: true, alt: true, make(root, R, alt) {
+    // ── 나이트메어: 카메라 바로 옆 벽(오른쪽: 정수기·층 안내도, 왼쪽: 벤치)
+    { id: 'fountain', miss: true, nm: true, tint: 0x2a6ad0, make(root) {
+      const g = grp(root, 1.0, 0, -1.55, -PI / 2); box(g, MAT.wplastic, 0.32, 1.05, 0.34, 0, 0, 0, { r: 0.02 }); cyl(g, M('bottle', { color: 0x5a8ab0, rough: 0.1, opacity: 0.55 }), 0.13, 0.13, 0.4, 0, 1.05, 0, 18); box(g, MAT.plastic, 0.2, 0.08, 0.06, 0, 0.72, 0.18);
+      return g;
+    } },
+    { id: 'guide', miss: true, nm: true, make: (root) => sign(root, 0.5, 0.7, 300, (c, w, h) => { c.fillStyle = '#2b2d2b'; c.fillRect(0, 0, w, h); txt(c, '2F 안내도', w / 2, 24, 22, '#e6e1cf'); c.strokeStyle = '#bfbaa8'; c.lineWidth = 3; c.strokeRect(20, 50, w - 40, h - 80); c.beginPath(); c.moveTo(w / 2, 50); c.lineTo(w / 2, h - 30); c.stroke(); c.fillStyle = '#c23a2a'; c.beginPath(); c.arc(w / 2 + 10, h - 50, 7, 0, 7); c.fill(); txt(c, '현위치', w / 2 + 40, h - 50, 14, '#e6e1cf'); }, 1.195, 1.5, -0.75, -PI / 2) },
+    { id: 'bench', alt: true, nm: true, tint: 0x9a2a2a, make(root, R, alt) {
+      const g = alt ? grp(root, -0.3, 0, -2.2, 0.5) : grp(root, -0.98, 0, -2.0, PI / 2);
+      for (const k of [-0.5, 0.5]) box(g, MAT.dsteel, 0.04, 0.42, 0.3, k, 0, 0); box(g, MAT.lwood, 1.2, 0.04, 0.34, 0, 0.42, 0, { r: 0.01 });
+      return g;
+    } },
+    { id: 'door', alt: true, tint: 0x8a2a2a, make: (root, R, alt) => door(R, root, 1.2, 0, -6.5, -PI / 2, { window: true, open: alt ? 0.7 : 0, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '202', w / 2, h / 2 + 2, h * 0.6, '#2a2a26'); } }) },
+    { id: 'ext', miss: true, alt: true, tint: 0x2a6ad0, make(root, R, alt) {
       const g = alt ? grp(root, 0.25, 0.09, -4.8, 0.6) : grp(root, -1.12, 0.45, -7.4, PI / 2);
       const b = grp(g); if (alt) b.rotation.z = PI / 2;
       const red = M('extred', { color: 0x8e1712, rough: 0.35 });
@@ -179,7 +211,7 @@ const corridor = {
       }
       return g;
     } },
-    { id: 'sign', miss: true, make(root) {
+    { id: 'sign', miss: true, tint: 0x3a6ad0, make(root) {
       const g = grp(root, 0.5, 0, -9.6, -0.3), y = M('caution', { color: 0xc9a20e, rough: 0.5 });
       const face = ctex(128, 256, (c, w, h) => { c.fillStyle = '#d8ae10'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.beginPath(); c.moveTo(w / 2, 30); c.lineTo(w - 18, 120); c.lineTo(18, 120); c.fill(); c.fillStyle = '#d8ae10'; c.beginPath(); c.moveTo(w / 2, 50); c.lineTo(w - 32, 112); c.lineTo(32, 112); c.fill(); txt(c, '!', w / 2, 92, 46, '#111'); txt(c, '미끄럼', w / 2, 160, 26, '#111'); txt(c, '주의', w / 2, 196, 26, '#111'); });
       const fm = new T.MeshStandardMaterial({ map: face, roughness: 0.5 });
@@ -190,7 +222,7 @@ const corridor = {
       }
       return g;
     } },
-    { id: 'can', alt: true, make: (root, R, alt) => (alt ? bin(root, 0.1, -4.3) : bin(root, -0.95, -12.3)) },
+    { id: 'can', alt: true, tint: 0xb03030, make: (root, R, alt) => (alt ? bin(root, 0.1, -4.3) : bin(root, -0.95, -12.3)) },
     { id: 'board', miss: true, make(root) {
       return sign(root, 1.0, 0.7, 260, (c, w, h) => {
         c.fillStyle = '#6a4a2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#9a7650'; c.fillRect(10, 10, w - 20, h - 20);
@@ -199,6 +231,7 @@ const corridor = {
     } },
   ],
   extras: [
+    { id: 'box', nm: true, make: (root) => cardboard(root, 0.85, 0, -1.0, 0.45, 0.35, 0.4, 0.3, 1) },
     { id: 'suitcase', make: (root) => suitcase(root, 0.2, -11.2, 0.35) },
     { id: 'doll', make: (root) => doll(root, 0.95, 0, -10.0, -PI / 2, 1.1) },
     { id: 'shoes', make: (root) => shoes(root, -0.1, -6.2, 0) },
@@ -253,6 +286,26 @@ const office = {
     for (const [x, z, sh] of [[-2.2, -2.6, false], [2.2, -2.6, true], [-2.2, -6, true], [2.2, -6, false]]) troffer(R, root, x, 2.8, z, 1.2, 0.6, { shadow: sh, i: 20 });
   },
   objects: [
+    // ── 나이트메어: 카메라 뒤쪽 앞벽(복사기·옷걸이), 오른쪽 벽(선풍기)
+    { id: 'copier', miss: true, nm: true, tint: 0x2a6ad0, make(root) {
+      const g = grp(root, 0.05, 0, 0.22, PI); box(g, M('copier', { color: 0xc9c6bc, rough: 0.5 }), 0.62, 0.95, 0.6, 0, 0, 0, { r: 0.02 }); box(g, M('copier2', { color: 0x8a8a84, rough: 0.5 }), 0.6, 0.1, 0.45, 0, 0.95, -0.05, { r: 0.01 }); box(g, MAT.plastic, 0.2, 0.05, 0.1, 0.2, 0.95, 0.25); slab(g, MAT.paper, -0.25, 0.25, 0.3, 0.25, 0.26, 0.42);
+      return g;
+    } },
+    { id: 'coat', miss: true, alt: true, nm: true, tint: 0xa02a2a, make(root, R, alt) {
+      const g = grp(root, 1.0, 0, 0.3); cyl(g, MAT.dsteel, 0.2, 0.22, 0.03, 0, 0, 0, 16); rod(g, MAT.dsteel, 0.014, [0, 0, 0], [0, 1.75, 0]);
+      for (let i = 0; i < 4; i++) { const a = i * PI / 2; rod(g, MAT.dsteel, 0.008, [0, 1.65, 0], [Math.sin(a) * 0.14, 1.75, Math.cos(a) * 0.14]); }
+      const c = grp(g, alt ? 0 : 0.02, 0, alt ? 0.0 : -0.12); if (alt) c.rotation.x = 0.4;
+      lathe(c, M('coatf', { color: 0x4a4038, rough: 0.95, tex: 'fabric', bump: 0.5 }), [[0.02, 1.68], [0.16, 1.55], [0.2, 1.3], [0.21, 0.75], [0, 0.75]], 0, 0, 0, 12);
+      return g;
+    } },
+    { id: 'fan', alt: true, nm: true, tint: 0x2a8a4a, make(root, R, alt) {
+      const g = grp(root, 4.05, 0, -2.4, -PI / 2 - 0.4), b = grp(g), m = M('fan', { color: 0xd8d4c6, rough: 0.45 });
+      cyl(b, m, 0.17, 0.19, 0.04, 0, 0, 0, 18); rod(b, MAT.steel, 0.014, [0, 0.04, 0], [0, 1.0, 0]);
+      cyl(b, m, 0.07, 0.07, 0.14, 0, 1.0, -0.06, 12, { rx: PI / 2 });
+      mesh(b, new T.TorusGeometry(0.2, 0.008, 6, 24), m, 0, 1.07, 0.04); for (let i = 0; i < 3; i++) { const l = mesh(b, new T.CircleGeometry(0.15, 8, i * 2.1, 0.8), M('fanblade', { color: 0x9ac0c8, rough: 0.3, opacity: 0.8, side: T.DoubleSide }), 0, 1.07, 0.035); }
+      if (alt) { b.rotation.x = -PI / 2 + 0.1; b.position.set(0, 0.2, 0.1); }
+      return g;
+    } },
     { id: 'board', alt: true, make(root, R, alt) {
       const g = grp(root, 1.7, 0, -7.98);
       slab(g, MAT.alu, -0.93, 0.98, 0, 0.93, 2.02, 0.03);
@@ -276,8 +329,8 @@ const office = {
       const face = ctex(256, 160, (c, w, h) => { c.fillStyle = '#d8dcd6'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.fillText('거기 있는 거 알아', w / 2, h / 2 + 10); });
       return monitor(R, root, 1.45, 0.74, -5.05, -0.05, alt ? { on: true, map: face, color: 0xffffff, ei: 0.9 } : {});
     } },
-    { id: 'mug', miss: true, make: (root) => { const g = mug(root, -1.3, 0.74, -4.15, 0xe2ddd0); g.scale.setScalar(1.75); return g; } },
-    { id: 'chair', alt: true, make: (root, R, alt) => (alt ? chair(root, 0.4, -2.4, 0.5) : chair(root, -2.15, -3.75, PI - 0.15)) },
+    { id: 'mug', miss: true, tint: 0x2a6ad0, make: (root) => { const g = mug(root, -1.3, 0.74, -4.15, 0xe2ddd0); g.scale.setScalar(1.75); return g; } },
+    { id: 'chair', alt: true, tint: 0x9a2a2a, make: (root, R, alt) => (alt ? chair(root, 0.4, -2.4, 0.5) : chair(root, -2.15, -3.75, PI - 0.15)) },
     { id: 'drawer', alt: true, make(root, R, alt) {
       const g = grp(root, 4.22, 0, -6.2, -PI / 2), m = M('cab', { color: 0x7b7f7c, rough: 0.45, metal: 0.4, tex: 'metal', bump: 0.15 });
       box(g, m, 0.46, 1.32, 0.62, 0, 0, 0);
@@ -299,6 +352,7 @@ const office = {
     } },
   ],
   extras: [
+    { id: 'bag', nm: true, make: (root) => suitcase(root, -0.6, 0.15, 0.4) },
     { id: 'doll', make: (root) => doll(root, 2.45, 0.74, -4.7, -0.15, 1.0) },
     { id: 'balloon', make: (root, R) => balloon(R, root, 0.1, 1.6, -5.6) },
     { id: 'chair2', make: (root) => chair(root, 0.35, -3.0, 0.15) },
@@ -349,7 +403,20 @@ const storage = {
     R.point(1.5, 2.5, -1.0, { i: 1.2, color: 0xd0d8d0 });
   },
   objects: [
-    { id: 'mannequin', miss: true, alt: true, make: (root, R, alt) => (alt ? mannequin(root, -0.1, -3.1, 0.6, { headTilt: 0.35, face: true }) : mannequin(root, 0.95, -5.5, -0.5)) },
+    // ── 나이트메어: 오른쪽 벽(배전함), 앞쪽 왼편(플라스틱 상자)
+    { id: 'fuse', alt: true, nm: true, tint: 0x2a6ad0, make(root, R, alt) {
+      const g = grp(root, 2.97, 1.35, -1.4, -PI / 2), m = M('fuse', { color: 0x8a8d88, rough: 0.45, metal: 0.4 });
+      box(g, m, 0.55, 0.7, 0.16, 0, 0, 0.08); sign(g, 0.14, 0.1, 300, (c, w, h) => { c.fillStyle = '#d6b21a'; c.fillRect(0, 0, w, h); txt(c, '⚡', w / 2, h / 2, h * 0.8, '#111'); }, 0, 0.55, 0.162);
+      const d = grp(g, -0.27, 0, 0.165, alt ? -1.6 : 0); box(d, m, 0.54, 0.68, 0.015, 0.27, 0.01, 0);
+      if (alt) { slab(g, MAT.black, -0.24, 0.05, 0.15, 0.24, 0.65, 0.16); for (let i = 0; i < 6; i++) box(g, MAT.wplastic, 0.05, 0.08, 0.02, -0.15 + (i % 3) * 0.15, 0.2 + (i / 3 | 0) * 0.25, 0.165); }
+      return g;
+    } },
+    { id: 'crates', alt: true, miss: true, nm: true, tint: 0xc02a2a, make(root, R, alt) {
+      const g = alt ? grp(root, -1.0, 0, -1.2, 0.7) : grp(root, -2.45, 0, -0.6, 0.1), m = M('crate', { color: 0x2a5a9a, rough: 0.5 });
+      for (let i = 0; i < (alt ? 1 : 3); i++) { box(g, m, 0.5, 0.3, 0.38, 0, i * 0.3, 0, { r: 0.01 }); box(g, MAT.black, 0.14, 0.05, 0.005, 0, i * 0.3 + 0.2, 0.192); }
+      return g;
+    } },
+    { id: 'mannequin', miss: true, alt: true, tint: 0x9a2a2a, make: (root, R, alt) => (alt ? mannequin(root, -0.1, -3.1, 0.6, { headTilt: 0.35, face: true }) : mannequin(root, 0.95, -5.5, -0.5)) },
     { id: 'ladder', miss: true, make(root) {
       const g = grp(root, 1.2, 0, -7.75); g.rotation.x = -0.24;
       const m = M('ladder', { color: 0x9da2a2, rough: 0.35, metal: 0.8 });
@@ -357,15 +424,16 @@ const storage = {
       for (let i = 0; i < 8; i++) cyl(g, m, 0.016, 0.016, 0.44, 0, 0.25 + i * 0.3, 0, 8, { rz: PI / 2 }).position.set(0, 0.25 + i * 0.3, 0);
       return g;
     } },
-    { id: 'boxes', miss: true, make(root) {
+    { id: 'boxes', miss: true, tint: 0x3a6a8a, make(root) {
       const g = grp(root, 1.85, 0, -3.1, -0.15);
       cardboard(g, 0, 0, 0, 0.62, 0.45, 0.5, 0, 0); cardboard(g, 0.05, 0.45, 0.02, 0.5, 0.38, 0.42, 0.15, 1); cardboard(g, -0.02, 0.83, 0, 0.36, 0.28, 0.32, -0.25, 2);
       return g;
     } },
-    { id: 'bucket', alt: true, make: (root, R, alt) => bucket(root, -1.25, 0, -2.5, alt) },
+    { id: 'bucket', alt: true, tint: 0xc02a2a, make: (root, R, alt) => bucket(root, -1.25, 0, -2.5, alt) },
     { id: 'shelfbox', miss: true, make: (root) => cardboard(root, 2.6, 1.455, -5.45, 0.42, 0.32, 0.45, 0.1, 0) },
   ],
   extras: [
+    { id: 'chair', nm: true, make: (root) => woodChair(root, -2.55, 0.1, PI) }, // 앞벽을 향해 놓인 의자
     { id: 'doll', make: (root) => doll(root, 0.15, 0, -5.8, 0.1, 1.15) },
     { id: 'suitcase', make: (root) => suitcase(root, -0.7, -3.6, 0.4) },
     { id: 'shoes', make: (root) => shoes(root, 0.35, -3.0, -0.2, 0x4a1c18) },
@@ -461,6 +529,9 @@ const stair = {
     sign(root, 0.42, 0.2, 300, (c, w, h) => { c.fillStyle = '#d9d4c2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#555'; c.lineWidth = 4; c.strokeRect(3, 3, w - 6, h - 6); txt(c, '▲ 2F  옥상', w / 2, h * 0.32, h * 0.24, '#222'); txt(c, '▼ B1  주차장', w / 2, h * 0.7, h * 0.24, '#222'); }, -1.594, 1.86, -1.92, PI / 2);
   },
   objects: [
+    // ── 나이트메어: 카메라 바로 옆 오른쪽 벽(금연 안내, 휴지통)
+    { id: 'nosmoke', miss: true, nm: true, make: (root) => sign(root, 0.32, 0.42, 300, (c, w, h) => { c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c42a1e'; c.lineWidth = 12; c.beginPath(); c.arc(w / 2, h * 0.38, w * 0.36, 0, 7); c.stroke(); c.beginPath(); c.moveTo(w * 0.24, h * 0.18); c.lineTo(w * 0.76, h * 0.58); c.stroke(); c.fillStyle = '#333'; c.fillRect(w * 0.25, h * 0.35, w * 0.5, h * 0.06); txt(c, '금연', w / 2, h * 0.86, h * 0.13, '#111'); }, 1.595, 1.6, -0.45, -PI / 2) },
+    { id: 'can', alt: true, nm: true, tint: 0x2a8a4a, make: (root, R, alt) => (alt ? bin(root, 1.0, -1.25, true) : bin(root, 1.38, -0.55)) },
     { id: 'number', alt: true, make(root, R, alt) {
       return sign(root, 0.9, 0.55, 260, (c, w, h) => { c.clearRect(0, 0, w, h); c.globalAlpha = 0.9; txt(c, alt ? 'B4' : '1F', w / 2, h / 2 + 6, h * 0.95, '#2d3a33', '900'); }, -1.593, 2.35, -3.15, PI / 2, { alpha: true });
     } },
@@ -472,8 +543,8 @@ const stair = {
       sign(g, 0.5, 0.1, 300, (c, w, h) => { c.fillStyle = '#9a1c14'; c.fillRect(0, 0, w, h); txt(c, '소화전', w / 2, h / 2 + 2, h * 0.7, '#fff'); }, 0, 0.12, 0.165);
       return g;
     } },
-    { id: 'bucket', alt: true, make: (root, R, alt) => (alt ? bucket(root, -0.85, stairY(-1, S0 - 3.5 * RUN), S0 - 3.5 * RUN, false, 0xb09a2e) : bucket(root, 0.42, 0, -1.75, false, 0xb09a2e)) },
-    { id: 'broom', miss: true, make(root) { // 소화전함 옆 벽에 기대 둔 빗자루
+    { id: 'bucket', alt: true, tint: 0xb02a2a, make: (root, R, alt) => (alt ? bucket(root, -0.85, stairY(-1, S0 - 3.5 * RUN), S0 - 3.5 * RUN, false, 0xb09a2e) : bucket(root, 0.42, 0, -1.75, false, 0xb09a2e)) },
+    { id: 'broom', miss: true, tint: 0x2a6ad0, make(root) { // 소화전함 옆 벽에 기대 둔 빗자루
       const g = grp(root, -1.42, 0, -1.5); g.rotation.z = 0.1; const k = grp(g, 0, 0, 0, PI / 2);
       cyl(k, MAT.wood, 0.013, 0.013, 1.25, 0, 0.1, 0, 8);
       box(k, M('bristle', { color: 0x8a7a4a, rough: 1 }), 0.3, 0.13, 0.07, 0, 0, 0, { r: 0.02 });
@@ -481,6 +552,7 @@ const stair = {
     } },
   ],
   extras: [
+    { id: 'bag', nm: true, make: (root) => suitcase(root, 1.25, -1.9, -0.5) },
     { id: 'doll', make: (root) => doll(root, -0.85, stairY(-1, S0 - 4.5 * RUN), S0 - 4.5 * RUN - 0.05, 0.25, 1.1) },
     { id: 'shoes', make: (root) => shoes(root, -0.6, -2.05, 0.35, 0x6a5a48) },
     { id: 'balloon', make: (root, R) => balloon(R, root, -0.55, 1.95, -3.2) },
@@ -549,11 +621,19 @@ const parking = {
     }
   },
   objects: [
-    { id: 'car', miss: true, alt: true, make: (root, R, alt) => (alt ? sedan(root, -5.95, -12.75, 0, 0xa8aca8, { plate: '34나 7281' }) : sedan(root, 5.95, -10.25, PI, 0xa8aca8, { plate: '34나 7281' })) },
-    { id: 'cone', miss: true, alt: true, make: (root, R, alt) => cone(root, 1.7, -7.6, alt) },
-    { id: 'cart', alt: true, make: (root, R, alt) => (alt ? trolley(root, 0.3, -6.3, 0.75) : trolley(root, 4.3, -8.0, PI + 0.15)) },
+    // ── 나이트메어: 카메라 옆 기둥 주변(쌓아 둔 고깔, 휴지통)
+    { id: 'cones', alt: true, nm: true, tint: 0x2a8a4a, make(root, R, alt) {
+      const g = grp(root, alt ? 0.6 : 2.55, 0, alt ? -3.4 : -2.3);
+      if (alt) { cone(g, 0, 0); cone(g, 0.5, 0.2); cone(g, -0.45, 0.3, true); } else { for (let i = 0; i < 4; i++) { const c = cone(g, 0, 0); c.position.y = i * 0.07; } }
+      return g;
+    } },
+    { id: 'trash', miss: true, nm: true, tint: 0xc02a2a, make(root) { const g = grp(root, -3.15, 0, -2.4), m = M('ptrash', { color: 0x3a6a46, rough: 0.5 }); cyl(g, m, 0.25, 0.22, 0.85, 0, 0, 0, 18); cyl(g, M('ptrash2', { color: 0x2a4a32, rough: 0.5 }), 0.27, 0.27, 0.06, 0, 0.85, 0, 18); return g; } },
+    { id: 'car', miss: true, alt: true, tint: 0x8a1a1a, make: (root, R, alt) => (alt ? sedan(root, -5.95, -12.75, 0, 0xa8aca8, { plate: '34나 7281' }) : sedan(root, 5.95, -10.25, PI, 0xa8aca8, { plate: '34나 7281' })) },
+    { id: 'cone', miss: true, alt: true, tint: 0x2a6ad0, make: (root, R, alt) => cone(root, 1.7, -7.6, alt) },
+    { id: 'cart', alt: true, tint: 0xc0a020, make: (root, R, alt) => (alt ? trolley(root, 0.3, -6.3, 0.75) : trolley(root, 4.3, -8.0, PI + 0.15)) },
   ],
   extras: [
+    { id: 'shoes', nm: true, make: (root) => shoes(root, -0.6, -2.9, 0.4, 0x6a5a48) },
     { id: 'balloon', make: (root, R) => balloon(R, root, 0.7, 1.35, -6.8) },
     { id: 'suitcase', make: (root) => suitcase(root, 0.8, -6.6, -0.3) },
     { id: 'doll', make: (root) => doll(root, 2.2, 0, -6.6, -0.35, 1.25) },
@@ -592,12 +672,282 @@ const security = {
   },
   self: (root) => seated(root, 0, -3.05, PI + 0.1, { turn: true }),
   objects: [
-    { id: 'door', alt: true, make: (root, R, alt) => door(R, root, 2.3, 0, -1.9, -PI / 2, { window: true, open: alt ? 0.9 : 0 }) },
-    { id: 'mug', miss: true, make: (root) => mug(root, 0.72, 0.74, -3.78) },
+    { id: 'door', alt: true, tint: 0x8a2a2a, make: (root, R, alt) => door(R, root, 2.3, 0, -1.9, -PI / 2, { window: true, open: alt ? 0.9 : 0 }) },
+    { id: 'mug', miss: true, tint: 0xb02020, make: (root) => mug(root, 0.72, 0.74, -3.78) },
     { id: 'you', miss: true, make: (root) => seated(root, 0, -3.05, PI + 0.1) },
   ],
   extras: [{ id: 'doll', make: (root) => doll(root, -1.4, 0.74, -3.95, 0.35, 1.0) }],
   figures: [{ from: [2.0, -1.9], to: [0.75, -1.4], tilt: 0.25 }],
 };
 
-export const ROOMS = [lobby, corridor, office, storage, stair, parking, security];
+
+// ════════════════════════ 나이트메어 전용 카메라 ════════════════════════
+// 노란 '미끄럼 주의' 입간판
+function caution(root, x, z, ry = 0) {
+  const g = grp(root, x, 0, z, ry), y = M('caution', { color: 0xc9a20e, rough: 0.5 });
+  const face = ctex(128, 256, (c, w, h) => { c.fillStyle = '#d8ae10'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.beginPath(); c.moveTo(w / 2, 30); c.lineTo(w - 18, 120); c.lineTo(18, 120); c.fill(); c.fillStyle = '#d8ae10'; c.beginPath(); c.moveTo(w / 2, 52); c.lineTo(w - 36, 110); c.lineTo(36, 110); c.fill(); c.fillStyle = '#111'; c.fillRect(w / 2 - 4, 66, 8, 28); c.fillRect(w / 2 - 4, 98, 8, 8); txt(c, '미끄럼', w / 2, 160, 26, '#111'); txt(c, '주의', w / 2, 196, 26, '#111'); });
+  const fm = new T.MeshStandardMaterial({ map: face, roughness: 0.5 });
+  for (const k of [-1, 1]) {
+    const p = grp(g, 0, 0, k * 0.17); p.rotation.x = k * 0.27;
+    box(p, y, 0.3, 0.62, 0.02, 0, 0, 0, { r: 0.008 });
+    plane(p, fm, 0.27, 0.55, 0, 0.32, k * 0.011, 0, k > 0 ? 0 : PI).userData.noShadow = true;
+  }
+  return g;
+}
+// 나무 의자
+function woodChair(root, x, z, ry = 0, tip = false) {
+  const g = grp(root, x, 0, z, ry), w = MAT.lwood, leg = MAT.dsteel;
+  const b = grp(g);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(b, leg, 0.025, 0.44, 0.025, sx * 0.19, 0, sz * 0.19);
+  box(b, w, 0.42, 0.03, 0.42, 0, 0.44, 0, { r: 0.01 });
+  for (const sx of [-1, 1]) box(b, leg, 0.022, 0.42, 0.022, sx * 0.19, 0.47, -0.2);
+  box(b, w, 0.42, 0.14, 0.02, 0, 0.72, -0.2, { r: 0.006 });
+  if (tip) { b.rotation.x = -PI / 2; b.position.set(0, 0.2, 0.47); }
+  return g;
+}
+
+// ───────────────────────── CAM 08 1F 화장실
+// 오른쪽 위 구석에서 칸막이 세 칸을 내려다본다. 왼쪽 벽은 세면대와 거울, 오른쪽 벽(돌려 봐야 보인다)은 소변기
+const RT = { tile: () => M('rtile', { color: 0xb4b4aa, rough: 0.3, tex: 'tile', bump: 0.25 }), part: () => M('stallp', { color: 0x5f6e68, rough: 0.42 }) };
+function stallDoor(root, x0, open) { // 경첩은 왼쪽, 안쪽으로 열린다
+  const g = grp(root, x0, 0.25, -4.5, open ? 1.05 : 0);
+  slab(g, RT.part(), 0.01, 0, -0.015, 0.89, 1.7, 0.015);
+  box(g, MAT.steel, 0.05, 0.035, 0.03, 0.8, 0.82, 0.03, { r: 0.01 });
+  sign(g, 0.07, 0.035, 400, (c, w, h) => { c.fillStyle = open ? '#2e7a3a' : '#a3241b'; c.fillRect(0, 0, w, h); }, 0.8, 0.95, 0.017);
+  return g;
+}
+const restroom = {
+  id: 'restroom', cam: 'CAM 08', name: '1F 화장실', lights: [1], fog: 0.035, env: 0.12, exposure: 1.1, nm: true,
+  view: { pos: [1.95, 2.42, -0.3], look: [-0.6, 0.75, -5.2], fov: 62 },
+  glimpse: [-1.55, -2.5],
+  build(root, R) {
+    shell(root, 5, 6, 2.6, { floor: M('rfloor', { color: 0x6e6d66, rough: 0.25, tex: 'tile', bump: 0.3 }), ceil: M('ceilpanel', { color: 0xb3b0a5, rough: 0.9, tex: 'panel', bump: 0.4 }), wall: RT.tile() }, { uv: { floor: 1.2, ceil: 1.2, wall: 0.8 } });
+    // 칸막이 세 칸(뒷벽 쪽)
+    for (const x of [-1.5, -0.5, 0.5]) slab(root, RT.part(), x - 0.015, 0.15, -6, x + 0.015, 2.0, -4.5);
+    for (const x of [-2.5, -1.5, -0.5]) { slab(root, RT.part(), x, 0.15, -4.52, x + 0.05, 2.0, -4.48); slab(root, RT.part(), x + 0.95, 0.15, -4.52, x + 1.0, 2.0, -4.48); }
+    slab(root, MAT.alu, -2.5, 1.98, -4.53, 0.52, 2.02, -4.47);
+    const por = M('porcelain', { color: 0xdedcd2, rough: 0.18 });
+    for (const x of [-2.0, -1.0, 0.0]) { // 변기
+      box(root, por, 0.4, 0.38, 0.18, x, 0.38, -5.9, { r: 0.04 });
+      lathe(root, por, [[0, 0], [0.12, 0], [0.16, 0.3], [0.19, 0.38], [0.17, 0.4], [0, 0.4]], x, 0, -5.45, 20);
+      rod(root, MAT.steel, 0.012, [x + 0.42, 0.75, -6], [x + 0.42, 0.75, -5.9]);
+      cyl(root, MAT.wplastic, 0.06, 0.06, 0.1, x + 0.42, 0.7, -5.85, 12, { rx: PI / 2 });
+    }
+    stallDoor(root, -2.45, false); stallDoor(root, -0.45, false);
+    // 세면대·거울(왼쪽 벽)
+    const ctr = M('rcounter', { color: 0x3b3a37, rough: 0.25, tex: 'concrete', bump: 0.1 });
+    slab(root, ctr, -2.5, 0.8, -3.3, -1.95, 0.85, -0.85);
+    slab(root, M('rskirt', { color: 0x2a2a28, rough: 0.5 }), -2.0, 0.6, -3.3, -1.95, 0.8, -0.85);
+    for (const z of [-1.2, -2.05, -2.9]) {
+      lathe(root, por, [[0, 0], [0.16, 0.02], [0.2, 0.08], [0.21, 0.09], [0, 0.09]], -2.2, 0.79, z, 20);
+      cyl(root, M('drain', { color: 0x111111, rough: 0.4 }), 0.18, 0.18, 0.004, -2.2, 0.875, z, 20);
+      rod(root, MAT.steel, 0.012, [-2.44, 0.86, z], [-2.44, 1.06, z]); rod(root, MAT.steel, 0.01, [-2.44, 1.05, z], [-2.32, 1.03, z]);
+    }
+    plane(root, M('mirror', { color: 0xa8b0aa, rough: 0.16, metal: 0.55 }), 2.4, 0.85, -2.488, 1.45, -2.05, 0, PI / 2).userData.noShadow = true;
+    slab(root, MAT.alu, -2.5, 1.86, -3.27, -2.47, 1.89, -0.83); slab(root, MAT.alu, -2.5, 1.01, -3.27, -2.47, 1.04, -0.83);
+    // 출입문(왼쪽 벽 앞쪽, 돌려 봐야 보인다)
+    door(R, root, -2.5, 0, -0.15, PI / 2, { label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '화장실', w / 2, h / 2 + 2, h * 0.5, '#2a2a26'); } });
+    // 소변기(오른쪽 벽)
+    for (const z of [-1.45, -2.25]) {
+      const u = grp(root, 2.5, 0, z, -PI / 2);
+      box(u, por, 0.36, 0.62, 0.3, 0, 0.45, 0.15, { r: 0.08 });
+      box(u, M('urin', { color: 0x9a9890, rough: 0.2 }), 0.26, 0.4, 0.05, 0, 0.55, 0.3, { r: 0.05 });
+      rod(u, MAT.steel, 0.015, [0, 1.07, 0.04], [0, 1.4, 0.04]);
+    }
+    slab(root, RT.part(), 2.05, 0.4, -1.86, 2.5, 1.6, -1.83);
+    decal(root, 0.25, 0.25, 100, (c, w, h) => { c.fillStyle = '#1a1a1a'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 2, 0, 7); c.fill(); c.strokeStyle = '#3a3a3a'; c.lineWidth = 3; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(6, 6 + i * 4.5); c.lineTo(w - 6, 6 + i * 4.5); c.stroke(); } }, 0.6, -3.3);
+    // 작은 젖빛 창(뒷벽 오른쪽 위)
+    plane(root, R.em(0x6a7688, 0.25), 0.9, 0.45, 1.5, 2.1, -5.99).userData.noShadow = true;
+    slab(root, MAT.alu, 1.03, 1.85, -6, 1.97, 1.88, -5.95);
+    for (const [x, z, sh] of [[-0.6, -2.4, true], [1.3, -3.4, false]]) troffer(R, root, x, 2.6, z, 1.2, 0.6, { shadow: sh, i: 20 });
+    R.point(-1.0, 2.2, -5.3, { i: 0.8, dist: 4, color: 0xe8ece0 }); // 칸 안으로 번지는 빛
+  },
+  objects: [
+    { id: 'stall', alt: true, tint: 0x9a3a2a, make: (root, R, alt) => stallDoor(root, -1.45, alt) },
+    { id: 'bin', alt: true, tint: 0x3a7ad0, make: (root, R, alt) => bin(root, -2.22, -3.72, alt) },
+    { id: 'towel', miss: true, tint: 0xd06a8a, make(root) { const g = grp(root, -2.47, 1.25, -3.72, PI / 2); box(g, MAT.wplastic, 0.3, 0.4, 0.12, 0, 0, 0.06, { r: 0.02 }); box(g, MAT.paper, 0.22, 0.03, 0.04, 0, -0.01, 0.1); return g; } },
+    { id: 'soap', miss: true, tint: 0x40c070, make(root) { const g = grp(root, -2.47, 1.12, -1.62, PI / 2); box(g, MAT.wplastic, 0.11, 0.18, 0.1, 0, 0, 0.05, { r: 0.02 }); box(g, MAT.steel, 0.03, 0.02, 0.05, 0, -0.01, 0.1); return g; } },
+    { id: 'mop', alt: true, tint: 0x3060c0, make(root, R, alt) {
+      const g = alt ? grp(root, 0.9, 0, -2.6, 0.6) : grp(root, 1.85, 0, -5.4, 0.2);
+      bucket(g, 0, 0, 0, false, 0xc8a01a);
+      rod(g, MAT.lwood, 0.012, [0.02, 0.12, 0], [0.12, 1.35, -0.12]);
+      ball(g, M('mophead', { color: 0x8e8a7c, rough: 1, tex: 'fabric', bump: 0.6 }), 0.1, 0.02, 0.2, 0, 1, 0.8, 1, 8);
+      return g;
+    } },
+    { id: 'chart', miss: true, make: (root) => sign(root, 0.3, 0.42, 300, (c, w, h) => { c.fillStyle = '#e4e0d0'; c.fillRect(0, 0, w, h); txt(c, '청소 점검표', w / 2, 22, 17, '#111'); c.strokeStyle = '#555'; c.lineWidth = 1.5; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(10, 44 + i * 14); c.lineTo(w - 10, 44 + i * 14); c.stroke(); } scribble(c, 14, 52, w * 0.6, 6, '#333', 14); }, 1.2, 1.5, -5.99) },
+    { id: 'door', alt: true, nm: true, make: (root, R, alt) => (alt ? door(R, root, -2.5, 0, -0.15, PI / 2, { open: 0.7, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '화장실', w / 2, h / 2 + 2, h * 0.5, '#2a2a26'); } }) : grp(root)) },
+    { id: 'roll', miss: true, nm: true, tint: 0xd04040, make(root) { const g = grp(root, 2.2, 0, -3.0); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0, 0, 0, 14); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0.02, 0.1, 0.01, 14); return g; } },
+  ],
+  extras: [
+    { id: 'feet', make(root) { // 첫째 칸 문 아래로 보이는 발
+      const g = grp(root, -2.0, 0, -4.62); shoes(g, 0, 0, 0, 0x2a1a14);
+      for (const k of [-1, 1]) cyl(g, M('trouser', { color: 0x121212, rough: 0.9 }), 0.045, 0.045, 0.24, k * 0.07, 0.06, -0.08, 10);
+      return g;
+    } },
+    { id: 'wet', make: (root) => caution(root, 0.7, -3.4, 0.4) },
+    { id: 'doll', make: (root) => doll(root, -2.2, 0.85, -2.47, PI / 2 - 0.3, 1.0) },
+    { id: 'shoes', nm: true, make: (root) => shoes(root, 1.95, -1.85, -PI / 2, 0x3a1612) },
+  ],
+  figures: [
+    { from: [-1.0, -5.2], to: [0.9, -1.4], tilt: 0.1 },
+    { from: [-2.0, -1.0], to: [0.6, -1.2], turn: 1.2 },
+  ],
+};
+
+// ───────────────────────── CAM 09 3F 탕비실
+const pantry = {
+  id: 'pantry', cam: 'CAM 09', name: '3F 탕비실', lights: [1], fog: 0.035, env: 0.12, exposure: 1.05, nm: true,
+  view: { pos: [1.75, 2.36, -0.3], look: [-0.55, 0.8, -4.6], fov: 62 },
+  glimpse: [-0.9, -3.7],
+  build(root, R) {
+    shell(root, 4.6, 5, 2.6, { floor: M('lino2', { color: 0x7a7468, rough: 0.35, tex: 'lino', bump: 0.25 }), ceil: M('ceilpanel', { color: 0xb3b0a5, rough: 0.9, tex: 'panel', bump: 0.4 }), wall: plaster(0xa8a394, 'p') }, { base: base(), uv: { floor: 1.6, ceil: 1.2, wall: 2 } });
+    const cab = M('kcab', { color: 0xc9c3b2, rough: 0.5 }), line = M('kline', { color: 0x4a4740, rough: 0.6 });
+    slab(root, cab, -2.3, 0.1, -5, 0.95, 0.86, -4.42); slab(root, M('kick', { color: 0x1c1a17, rough: 0.7 }), -2.3, 0, -4.46, 0.95, 0.1, -4.44);
+    slab(root, M('ktop', { color: 0x575550, rough: 0.3, tex: 'concrete', bump: 0.1 }), -2.3, 0.86, -5, 0.97, 0.9, -4.38);
+    for (let x = -2.3; x < 0.9; x += 0.54) { slab(root, line, x + 0.53, 0.12, -4.42, x + 0.54, 0.84, -4.41); box(root, MAT.steel, 0.012, 0.012, 0.1, x + 0.47, 0.72, -4.4, { rx: PI / 2 }); }
+    slab(root, cab, -2.3, 1.55, -5, 0.95, 2.25, -4.68);
+    for (let x = -2.3; x < 0.9; x += 0.54) slab(root, line, x + 0.53, 1.56, -4.68, x + 0.54, 2.24, -4.67);
+    plane(root, M('splash', { color: 0xb8b6aa, rough: 0.3, tex: 'tile', bump: 0.2 }), 3.25, 0.65, -0.675, 1.22, -4.995).userData.noShadow = true;
+    slab(root, M('sinkin', { color: 0x8c908e, rough: 0.25, metal: 0.7 }), -1.2, 0.86, -4.85, -0.65, 0.905, -4.5);
+    slab(root, M('sinkhole', { color: 0x15161a, rough: 0.3 }), -1.15, 0.9, -4.8, -0.7, 0.906, -4.55);
+    rod(root, MAT.steel, 0.012, [-0.92, 0.9, -4.92], [-0.92, 1.18, -4.92]); rod(root, MAT.steel, 0.01, [-0.92, 1.17, -4.92], [-0.92, 1.12, -4.72]);
+    // 커피 머신
+    const cm = grp(root, -0.25, 0.9, -4.75); box(cm, MAT.plastic, 0.28, 0.38, 0.32, 0, 0, 0, { r: 0.02 }); cyl(cm, M('carafe', { color: 0x1a1612, rough: 0.1, opacity: 0.8 }), 0.06, 0.07, 0.14, 0, 0.02, 0.1, 14); sign(cm, 0.05, 0.02, 400, (c, w, h) => { c.fillStyle = '#ff4020'; c.fillRect(0, 0, w, h); }, 0.08, 0.3, 0.161, 0, { glow: 1.2 });
+    // 정수기(왼쪽 벽)
+    const wd = grp(root, -2.05, 0, -2.4, PI / 2); box(wd, MAT.wplastic, 0.32, 1.05, 0.34, 0, 0, 0, { r: 0.02 }); cyl(wd, M('bottle', { color: 0x5a8ab0, rough: 0.1, opacity: 0.55 }), 0.13, 0.13, 0.4, 0, 1.05, 0, 18); box(wd, MAT.plastic, 0.2, 0.08, 0.06, 0, 0.72, 0.18); for (const k of [-1, 1]) box(wd, M(k < 0 ? 'tapb' : 'tapr', { color: k < 0 ? 0x2a5aa8 : 0xa82a22, rough: 0.4 }), 0.03, 0.04, 0.03, k * 0.05, 0.66, 0.2);
+    sign(root, 0.5, 0.36, 300, (c, w, h) => { c.fillStyle = '#d9d3c0'; c.fillRect(0, 0, w, h); txt(c, '탕비실 이용 안내', w / 2, 22, 18, '#111'); scribble(c, 16, 52, w - 32, 6, '#444', 14); }, -2.295, 1.6, -3.3, PI / 2);
+    // 둥근 탁자
+    const tb = grp(root, -0.35, 0, -2.55); cyl(tb, M('ttop', { color: 0xbdb7a6, rough: 0.4 }), 0.48, 0.48, 0.03, 0, 0.72, 0, 28); cyl(tb, MAT.dsteel, 0.03, 0.03, 0.7, 0, 0.02, 0, 10); cyl(tb, MAT.dsteel, 0.25, 0.25, 0.02, 0, 0, 0, 20);
+    woodChair(root, -1.0, -2.95, 0.9); woodChair(root, 0.25, -3.05, -0.8);
+    // 냉장고
+    for (const [x, z, sh] of [[-0.4, -2.6, true]]) troffer(R, root, x, 2.6, z, 1.2, 0.6, { shadow: sh, i: 24 });
+    R.point(-0.7, 1.45, -4.6, { i: 0.9, dist: 3, color: 0xffe6c0 }); R.glow(root, -0.7, 1.5, -4.6, 1.2, 0xffe6c0, 0.12);
+    // 오른쪽 벽: 분리수거함, 달력 (돌려 봐야 보인다)
+    sign(root, 0.36, 0.5, 300, (c, w, h) => { c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a2a22'; c.fillRect(0, 0, w, 40); txt(c, '11월', w / 2, 21, 22, '#fff'); c.strokeStyle = '#999'; for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) c.strokeRect(6 + j * ((w - 12) / 7), 50 + i * 16, (w - 12) / 7, 16); c.fillStyle = '#b02020'; c.beginPath(); c.arc(6 + 2.5 * ((w - 12) / 7), 50 + 2.5 * 16, 7, 0, 7); c.fill(); }, 2.295, 1.55, -1.15, -PI / 2);
+  },
+  objects: [
+    { id: 'fridge', alt: true, tint: 0x5a7ad0, make(root, R, alt) {
+      const g = grp(root, 1.62, 0, -4.6), w = M('fridge', { color: 0xd9d8d0, rough: 0.35 });
+      slab(g, w, -0.36, 0, -0.38, 0.36, 1.8, 0.3);
+      const d = grp(g, 0.36, 0, 0.3, alt ? 1.2 : 0); slab(d, w, -0.72, 0.02, 0, 0, 1.78, 0.05); box(d, MAT.steel, 0.02, 0.4, 0.03, -0.66, 1.0, 0.05);
+      if (alt) { slab(g, R.em(0xe8f0ff, 0.9), -0.33, 0.05, 0.25, 0.33, 1.75, 0.255); for (const y of [0.5, 0.9, 1.3]) slab(g, MAT.glass, -0.33, y, -0.35, 0.33, y + 0.01, 0.25); R.point(1.62, 1.0, -4.0, { i: 1.4, dist: 3, color: 0xe0eaff }); }
+      return g;
+    } },
+    { id: 'micro', alt: true, tint: 0xc04040, make(root, R, alt) {
+      const g = grp(root, -1.8, 0.9, -4.7); box(g, MAT.wplastic, 0.5, 0.3, 0.36, 0, 0, 0, { r: 0.015 });
+      const d = grp(g, -0.25, 0, 0.18, alt ? -1.4 : 0); slab(d, MAT.dglass, 0, 0.03, 0, 0.36, 0.27, 0.02); box(d, MAT.plastic, 0.02, 0.18, 0.03, 0.33, 0.06, 0.03);
+      box(g, MAT.plastic, 0.1, 0.26, 0.01, 0.18, 0.02, 0.181);
+      if (alt) { slab(g, R.em(0xffd9a0, 0.6), -0.22, 0.03, -0.16, 0.12, 0.27, 0.17); }
+      return g;
+    } },
+    { id: 'kettle', miss: true, tint: 0x40b0a0, make(root) { const g = grp(root, 0.55, 0.9, -4.72); lathe(g, M('kettle', { color: 0xd8d6cc, rough: 0.3 }), [[0, 0], [0.08, 0], [0.085, 0.18], [0.06, 0.22], [0, 0.23]], 0, 0, 0, 16); mesh(g, new T.TorusGeometry(0.06, 0.012, 6, 12, PI), MAT.plastic, 0.07, 0.13, 0, 0, 0, -PI / 2); return g; } },
+    { id: 'mugs', miss: true, make(root) { const g = grp(root, 0.2, 0.9, -4.6); mug(g, 0, 0, 0, 0xc23a2a); mug(g, 0.1, 0, -0.06, 0x2a4a7a); mug(g, -0.08, 0, -0.1, 0xe2ddd0); g.scale.setScalar(1.25); return g; } },
+    { id: 'chair', alt: true, tint: 0x3a8a4a, make: (root, R, alt) => (alt ? woodChair(root, 0.55, -1.7, PI * 0.9) : woodChair(root, -0.35, -1.85, PI)) },
+    { id: 'clock', miss: true, make: (root) => clock(root, -0.6, 2.4, -5, 0, 0.13) },
+    { id: 'bins', alt: true, nm: true, tint: 0xa040a0, make(root, R, alt) {
+      const g = grp(root, 2.02, 0, -1.9);
+      [[0x2a5aa8, 0], [0xc8a01a, 0.42], [0x2e7a3a, 0.84]].forEach(([c, z], i) => {
+        const b = grp(g, 0, 0, -z); box(b, M('rbin' + c, { color: c, rough: 0.5 }), 0.38, 0.6, 0.38, 0, 0, 0, { r: 0.02 });
+        if (alt && i === 1) { b.rotation.z = PI / 2; b.position.set(-0.32, 0.19, -z + 0.05); for (let k = 0; k < 4; k++) cyl(g, M('can', { color: 0x9aa0a0, rough: 0.3, metal: 0.7 }), 0.033, 0.033, 0.12, -0.7 - k * 0.12, 0.033, -z + (k % 2) * 0.1, 10, { rz: PI / 2 });
+        }
+      });
+      return g;
+    } },
+    { id: 'cal', miss: true, nm: true, make: (root) => sign(root, 0.36, 0.3, 300, (c, w, h) => { c.fillStyle = '#d8d0b8'; c.fillRect(0, 0, w, h); txt(c, '분리수거', w / 2, 30, 26, '#2a5a2a'); scribble(c, 14, 60, w - 28, 4, '#555', 14); }, 2.295, 1.1, -2.3, -PI / 2) },
+  ],
+  extras: [
+    { id: 'knife', make(root) { const g = grp(root, -0.25, 0.755, -2.45, 0.7); box(g, M('blade', { color: 0xb8bcbc, rough: 0.2, metal: 0.9 }), 0.035, 0.004, 0.2, 0, 0, 0.1); box(g, MAT.black, 0.03, 0.02, 0.11, 0, 0, -0.05, { r: 0.008 }); return g; } },
+    { id: 'doll', make: (root) => doll(root, -0.6, 0.75, -2.7, 0.4, 1.0) },
+    { id: 'balloon', make: (root, R) => balloon(R, root, -1.4, 1.5, -3.6, 1.2) },
+    { id: 'shoes', nm: true, make: (root) => shoes(root, 1.85, -0.75, -PI / 2 - 0.2) },
+  ],
+  figures: [
+    { from: [-1.6, -4.0], to: [0.6, -1.3] },
+    { from: [1.3, -3.9], to: [1.0, -1.2], turn: -0.8 },
+  ],
+};
+
+// ───────────────────────── CAM 10 B1 기계실
+const machine = {
+  id: 'machine', cam: 'CAM 10', name: 'B1 기계실', lights: [1], fog: 0.045, env: 0.09, exposure: 1.3, nm: true,
+  view: { pos: [2.85, 2.9, -0.3], look: [-0.6, 0.6, -6.2], fov: 62 },
+  glimpse: [0.1, -5.0],
+  build(root, R) {
+    shell(root, 7, 8, 3.2, { floor: concrete(0x5e5d57), ceil: concrete(0x4e4e49), wall: concrete(0x7e7c73) }, { wainscot: [M('mpaint', { color: 0x3b4a40, rough: 0.5, tex: 'plaster', bump: 0.2 }), 1.2], uv: { floor: 2.5, ceil: 3, wall: 2.5 } });
+    const tank = M('tank', { color: 0x6f7a72, rough: 0.5, metal: 0.3, tex: 'metal', bump: 0.2 });
+    for (const x of [-2.55, -1.1]) {
+      cyl(root, tank, 0.6, 0.6, 2.1, x, 0.25, -6.9, 28); ball(root, tank, 0.6, x, 2.35, -6.9, 1, 0.35, 1, 24); ball(root, tank, 0.6, x, 0.25, -6.9, 1, 0.3, 1, 24);
+      for (const k of [0, 2.1, 4.2]) rod(root, MAT.dsteel, 0.03, [x + Math.sin(k) * 0.45, 0, -6.9 + Math.cos(k) * 0.45], [x + Math.sin(k) * 0.45, 0.3, -6.9 + Math.cos(k) * 0.45]);
+      rod(root, M('pipew', { color: 0xc9c6bb, rough: 0.8, tex: 'fabric', bump: 0.3 }), 0.07, [x, 2.5, -6.9], [x, 3.2, -6.9], 12);
+      sign(root, 0.4, 0.16, 300, (c, w, h) => { c.fillStyle = '#d9d3c0'; c.fillRect(0, 0, w, h); txt(c, '온수 탱크', w / 2, h / 2 + 2, h * 0.55, '#111'); }, x, 1.6, -6.29);
+    }
+    // 보일러
+    const bo = grp(root, 1.3, 0, -6.8); box(bo, M('boiler', { color: 0x8c3a2a, rough: 0.5, tex: 'metal', bump: 0.15 }), 1.7, 1.9, 1.1, 0, 0, 0, { r: 0.03 });
+    slab(bo, R.em(0xff7a2a, 1.4), -0.15, 0.5, 0.55, 0.15, 0.68, 0.56); R.glow(bo, 0, 0.6, 0.6, 0.5, 0xff8a3a, 0.35); R.point(1.3, 0.7, -6.0, { i: 1.2, dist: 3, color: 0xff8a3a });
+    for (const k of [-0.5, -0.2]) { cyl(bo, MAT.steel, 0.07, 0.07, 0.03, k, 1.45, 0.55, 18, { rx: PI / 2 }); cyl(bo, M('gauge', { color: 0xe4e0d4, rough: 0.4 }), 0.06, 0.06, 0.005, k, 1.45, 0.575, 18, { rx: PI / 2 }); }
+    rod(root, MAT.dsteel, 0.09, [1.3, 1.9, -6.8], [1.3, 3.2, -6.8], 12);
+    // 천장 배관
+    const pipe = M('pipe', { color: 0x6a6c68, rough: 0.5, metal: 0.4 });
+    for (const [z, r] of [[-5.6, 0.06], [-5.25, 0.045], [-2.6, 0.05]]) rod(root, pipe, r, [-3.5, 2.95, z], [3.5, 2.95, z], 12);
+    rod(root, M('pipeg', { color: 0x3a6a46, rough: 0.5 }), 0.05, [-0.1, 2.95, -5.6], [-0.1, 0.4, -5.6], 12);
+    // 펌프 두 대 + 바닥 안전선
+    for (const x of [-0.9, 0.35]) {
+      const p = grp(root, x, 0, -4.4); box(p, MAT.dsteel, 0.7, 0.12, 0.45, 0, 0, 0); cyl(p, M('motor', { color: 0x2a4a7a, rough: 0.45, metal: 0.3 }), 0.17, 0.17, 0.42, 0.1, 0.3, 0, 18, { rz: PI / 2 });
+      cyl(p, tank, 0.12, 0.12, 0.25, -0.22, 0.12, 0, 16); rod(p, pipe, 0.045, [-0.22, 0.35, 0], [-0.22, 1.1, -1.2]);
+    }
+    decal(root, 2.6, 1.3, 120, (c, w, h) => { c.strokeStyle = '#b8961a'; c.lineWidth = 10; c.setLineDash([24, 14]); c.strokeRect(6, 6, w - 12, h - 12); }, -0.28, -4.45);
+    // 경고문
+    sign(root, 0.5, 0.35, 300, (c, w, h) => { c.fillStyle = '#d6b21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.fillRect(6, 6, w - 12, 30); txt(c, '고압 위험', w / 2, 21, 20, '#d6b21a'); txt(c, '관계자 외', w / 2, 62, 20, '#111'); txt(c, '출입 금지', w / 2, 88, 20, '#111'); }, -0.4, 1.65, -7.99);
+    // 왼쪽 벽 앞쪽: 작업대와 공구판 (돌려 봐야 보인다)
+    const wb = grp(root, -3.1, 0, -1.6, PI / 2); box(wb, MAT.wood, 1.6, 0.05, 0.6, 0, 0.85, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(wb, MAT.dsteel, 0.05, 0.85, 0.05, sx * 0.75, 0, sz * 0.25);
+    plane(root, M('peg', { color: 0x7a6a50, rough: 0.8, tex: 'wood', bump: 0.2 }), 1.6, 0.8, -3.49, 1.5, -1.6, 0, PI / 2);
+    for (let i = 0; i < 5; i++) rod(root, MAT.steel, 0.012, [-3.45, 1.7, -1.0 - i * 0.28], [-3.45, 1.35, -1.0 - i * 0.28 + 0.05]);
+    door(R, root, -3.5, 0, -3.6, PI / 2, { bar: true, mat: M('mdoor', { color: 0x5a5f58, rough: 0.5, tex: 'metal', bump: 0.15 }) });
+    // 조명: 보호망 등
+    for (const [x, z, on] of [[0, -2.6, 1], [-0.6, -5.4, 1], [2.4, -4.6, 0]]) batten(R, root, x, 3.1, z, 1.2, PI / 2, { up: 2.0, shadow: x === 0, i: on ? 28 : 0, ei: on ? 2.4 : 0.02, gop: on ? 0.3 : 0, light: !!on });
+    R.point(3.0, 2.2, -1.2, { i: 0.35, color: 0xff3020, dist: 3, keep: true }); R.glow(root, 3.3, 2.5, -0.6, 0.25, 0xff3020, 0.5, true);
+    sign(root, 0.08, 0.08, 200, (c, w, h) => { c.fillStyle = '#ff2a1a'; c.fillRect(0, 0, w, h); }, 3.49, 2.5, -0.6, -PI / 2, { glow: 1.5 });
+  },
+  objects: [
+    { id: 'panel', alt: true, tint: 0x3a6ad0, make(root, R, alt) {
+      const g = grp(root, 3.3, 0, -3.4, -PI / 2), gm = M('elec', { color: 0x8a8d88, rough: 0.45, metal: 0.4, tex: 'metal', bump: 0.15 });
+      for (const k of [-0.85, 0, 0.85]) box(g, gm, 0.82, 2.0, 0.4, k, 0, 0, {});
+      sign(g, 0.22, 0.16, 300, (c, w, h) => { c.fillStyle = '#d6b21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w - 12, h - 10); c.lineTo(12, h - 10); c.fill(); txt(c, '⚡', w / 2, h * 0.6, 26, '#d6b21a'); }, 0, 1.6, 0.205);
+      const d = grp(g, -0.41, 0, 0.2, alt ? -1.7 : 0); box(d, gm, 0.8, 1.96, 0.02, 0.4, 0.02, 0.01); box(d, MAT.steel, 0.03, 0.12, 0.03, 0.72, 1.0, 0.03);
+      if (alt) { slab(g, M('breaker', { color: 0x1a1a1a, rough: 0.6 }), -0.38, 0.3, 0.19, 0.38, 1.8, 0.195); for (let i = 0; i < 8; i++) sign(g, 0.05, 0.03, 300, (c, w, h) => { c.fillStyle = i % 3 ? '#30c040' : '#ff3020'; c.fillRect(0, 0, w, h); }, -0.25 + (i % 4) * 0.16, 1.5 - (i >> 2) * 0.4, 0.197, 0, { glow: 1.2 }); }
+      return g;
+    } },
+    { id: 'valve', miss: true, tint: 0x3a6ad0, make(root) { const g = grp(root, -0.1, 1.35, -5.47); g.rotation.x = 0; mesh(g, new T.TorusGeometry(0.2, 0.02, 8, 24), M('valve', { color: 0xa82a22, rough: 0.4 }), 0, 0, 0); for (let i = 0; i < 3; i++) { const a = i * PI / 3; rod(g, M('valve', { color: 0xa82a22, rough: 0.4 }), 0.011, [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0], [-Math.cos(a) * 0.2, -Math.sin(a) * 0.2, 0]); } cyl(g, MAT.steel, 0.03, 0.03, 0.12, 0, 0, -0.08, 10, { rx: PI / 2 }); return g; } },
+    { id: 'ladder', alt: true, miss: true, make(root, R, alt) {
+      const g = alt ? grp(root, -1.5, 0, -2.4, 1.2) : grp(root, -3.2, 0, -4.9, PI / 2);
+      if (alt) { g.rotation.z = 0; const l = grp(g, 0, 0.04, 0); l.rotation.x = -PI / 2 + 0.03; ladderMesh(l); } else { const l = grp(g); l.rotation.x = -0.25; ladderMesh(l); }
+      return g;
+    } },
+    { id: 'toolbox', miss: true, tint: 0x3060c0, make(root) { const g = grp(root, 1.0, 0, -3.0, 0.4); box(g, M('tbox', { color: 0xb02a1e, rough: 0.4, metal: 0.3 }), 0.5, 0.24, 0.22, 0, 0, 0, { r: 0.015 }); box(g, MAT.dsteel, 0.3, 0.03, 0.03, 0, 0.3, 0); for (const k of [-1, 1]) box(g, MAT.dsteel, 0.02, 0.07, 0.02, k * 0.15, 0.24, 0); return g; } },
+    { id: 'drum', alt: true, tint: 0xb04030, make(root, R, alt) {
+      const g = grp(root, -2.8, 0, -4.0), m = M('drum', { color: 0x2a4f8a, rough: 0.45, metal: 0.3, tex: 'metal', bump: 0.15 });
+      const b = grp(g); cyl(b, m, 0.29, 0.29, 0.88, 0, 0, 0, 22); for (const y of [0.29, 0.58]) mesh(b, new T.TorusGeometry(0.292, 0.012, 6, 22), m, 0, y, 0, PI / 2);
+      if (alt) { b.rotation.z = PI / 2; b.position.set(0.44, 0.29, 0.2); b.rotation.y = 0.5; const s = mesh(g, new T.CircleGeometry(0.6, 22), M('oil', { color: 0x060708, rough: 0.05, metal: 0.5, opacity: 0.9 }), 1.1, 0.003, 0.3, -PI / 2); s.scale.set(1.4, 0.7, 1); s.userData.noShadow = true; }
+      return g;
+    } },
+    { id: 'helmet', miss: true, tint: 0xd8d8d8, make(root) { const g = grp(root, 0.35, 0.12, -4.4); g.position.y = 0.6; ball(g, M('helmet', { color: 0xd6b21a, rough: 0.35 }), 0.13, 0, 0, 0, 1, 0.75, 1.1, 18); cyl(g, M('helmet', { color: 0xd6b21a, rough: 0.35 }), 0.17, 0.17, 0.01, 0, -0.01, 0.02, 18); return g; } },
+    { id: 'bench', alt: true, nm: true, tint: 0x40a060, make(root, R, alt) { const g = alt ? grp(root, -3.1, 0.9, -1.9, 1.2) : grp(root, -3.15, 0.9, -1.4, 0.3); box(g, M('vise', { color: 0x2a5a8a, rough: 0.4, metal: 0.4 }), 0.18, 0.12, 0.12, 0, 0, 0, { r: 0.01 }); rod(g, MAT.steel, 0.008, [0, 0.07, 0.06], [0, 0.07, 0.2]); return g; } },
+    { id: 'gloves', miss: true, nm: true, tint: 0xc04040, make(root) { const g = grp(root, -3.05, 0.9, -2.05, 0.4); for (const k of [-1, 1]) box(g, M('glove', { color: 0xd8c27a, rough: 0.9, tex: 'fabric', bump: 0.6 }), 0.1, 0.02, 0.2, k * 0.06, 0, k * 0.03, { r: 0.01, ry: k * 0.3 }); return g; } },
+  ],
+  extras: [
+    { id: 'chair', make: (root) => woodChair(root, -0.3, -6.9, PI) }, // 벽(탱크 사이)을 향해 놓인 의자
+    { id: 'doll', make: (root) => doll(root, 1.0, 0.24, -3.0, 0.6, 1.0) },
+    { id: 'boots', make: (root) => shoes(root, 0.9, -2.0, 0.6, 0x2a2a20) },
+    { id: 'suitcase', nm: true, make: (root) => suitcase(root, 3.0, -1.4, -0.4) },
+  ],
+  figures: [
+    { from: [-0.3, -7.6], to: [1.9, -1.7], turn: 0.6 },
+    { from: [2.6, -6.4], to: [2.0, -1.6] },
+  ],
+};
+function ladderMesh(l) { // 알루미늄 사다리(길이 2.4m)
+  for (const k of [-0.2, 0.2]) box(l, MAT.alu, 0.04, 2.4, 0.06, k, 0, 0);
+  for (let i = 1; i < 8; i++) box(l, MAT.alu, 0.38, 0.03, 0.04, 0, i * 0.3, 0);
+}
+
+export const ROOMS = [lobby, corridor, office, storage, stair, parking, security, restroom, pantry, machine];

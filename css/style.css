@@ -228,3 +228,19 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 #s-game.off .side, #s-game.off .bar, #s-game.off .status { opacity: .1; transition: opacity .08s; }
 #s-game.off .cam span { opacity: 0; }
 #s-game .side, #s-game .bar { transition: opacity .6s; }
+
+/* ───────── 나이트메어 */
+.night-list button.nm { border-color: #5a2420; background: linear-gradient(90deg, #1a0d0c, #121512); color: #e2b8ae; }
+.night-list button.nm:hover:not(:disabled) { border-color: #b8402e; }
+.night-list button.nm span { color: #b07a70; }
+#s-brief.nm .refs { gap: 8px; width: clamp(150px, 15vw, 240px); }
+#s-brief.nm .refs .ref span { margin-top: 3px; font-size: 11px; }
+.cams.many { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.cams.many .cam span { font-size: 10px; }
+body.nightmare #feed { cursor: grab; touch-action: none; }
+body.nightmare #feed:active { cursor: grabbing; }
+.keys-nm { color: #c98a7e; }
+@media (max-width: 760px) {
+  #s-brief.nm .refs { width: min(620px, 100%); }
+  .cams.many { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

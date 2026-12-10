@@ -1,12 +1,12 @@
 // 화면 흐름(타이틀 → 브리핑 → 근무 → 결과), 입력, HUD를 묶는 진입점.
-import { NIGHTS, CATEGORIES, ENDING, FAIL_TEXT } from './config.js';
+import { NIGHTS, CATEGORIES, ENDING, NM_ENDING, FAIL_TEXT } from './config.js';
 import { ROOMS } from './rooms.js';
 import { Feed } from './feed.js';
 import { Sound } from './audio.js';
 import { Session } from './game.js';
 import { load, save } from './save.js';
 import { faceImage } from './kit.js';
-import { ghostPortrait } from './world.js';
+import { ghostPortrait, pans, PAN, mode as viewMode, inView } from './world.js';
 import { loadGhost, ghostReady } from './ghost.js';
 loadGhost(); // 그것의 3D 모델(제목 화면 뒤 영상에도 나온다)
 
@@ -29,6 +29,17 @@ let hand = null;    // 렌즈를 내려치는 손: { cam, t }
 let smear = {};     // 카메라별 렌즈 피 얼룩: { a, x }
 let osdMsg = null;  // 화면 글씨가 잠깐 바뀐다: { text, t }
 let pending = [];   // 보고 중이면 끝날 때까지 미루는 큰 연출
+const held = new Set(); // 누르고 있는 방향 키
+const PANK = { KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
+let panSnd = 0;
+// 지금 보는 카메라를 돌린다(라디안). 0.01 단위로 끊어 같은 방향은 같은 그림을 다시 쓴다
+function turn(dy, dp) {
+  const id = ROOMS[sess.room].id, p = pans.get(id) || [0, 0];
+  const y = Math.max(-PAN.yaw, Math.min(PAN.yaw, p[0] + dy)), q = Math.max(-PAN.down, Math.min(PAN.up, p[1] + dp));
+  const ny = y, nq = q;
+  if (ny !== p[0] || nq !== p[1]) { pans.set(id, [ny, nq]); panSnd = 0.12; return true; }
+  return false;
+}
 let repCam = 0, repKind = null, toastTimer = null, titleFig = 0, titleNext = 9, onNext = null;
 
 const feedCtx = $('#feed').getContext('2d');
@@ -62,8 +73,8 @@ const nextNight = () => (data.cleared ? 1 : Math.min(3, data.unlocked));
 function renderTitle() {
   $('#btn-start').innerHTML = `근무 시작 <small>${NIGHTS[nextNight() - 1].name}</small>`;
   $('#night-list').innerHTML = NIGHTS.map((n) => {
-    const rec = data.records[n.n], locked = n.n > data.unlocked;
-    return `<button data-night="${n.n}" ${locked ? 'disabled' : ''}>${n.name}<span>${locked ? '잠김' : rec != null ? `최고 ${rec}점` : '기록 없음'}</span></button>`;
+    const rec = data.records[n.n], locked = n.nightmare ? !data.cleared : n.n > data.unlocked;
+    return `<button data-night="${n.n}" ${locked ? 'disabled' : ''}${n.nightmare ? ' class="nm"' : ''}>${n.name}<span>${locked ? (n.nightmare ? '잠김 · 마지막 밤을 마치면 열림' : '잠김') : rec != null ? `최고 ${rec}점` : '기록 없음'}</span></button>`;
   }).join('');
 }
 function openPanel(id) { document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== id; }); }
@@ -93,18 +104,25 @@ function reveal(box, lines, gap = 650) {
 // 브리핑을 읽는 동안 카메라(3D 장면)를 하나씩 연결한다. 처음 한 번만 오래 걸리고 이후 밤에는 바로 끝난다.
 let ready = null, bootRooms = [], bootT = 0, bootI = 0, bootGlitch = 0;
 const bootCtx = $('#boot-cam').getContext('2d');
+let bootTotal = 7, bootBase = 0;
 function bootStatus(i, room) {
-  const total = ROOMS.length, k = i + 1;
+  const total = bootTotal, k = bootBase + i + 1;
   $('#boot-bar').style.width = `${(k / total) * 100}%`;
   if (room.id === 'security') { $('#boot-line').textContent = `${room.cam} ${room.name} … 등록되지 않은 장치`; bootGlitch = 1.2; snd.static(0.4, 0.12); }
   else $('#boot-line').textContent = `${room.cam} ${room.name} … 연결됨`;
   $('#boot-sub').textContent = `카메라 ${k} / ${total}`;
   bootRooms.push(room); bootI = bootRooms.length - 1; bootT = 0.9;
 }
-function preloadAll() {
-  if (!ready) ready = feed.preload(ROOMS, bootStatus).catch((e) => { console.error(e); });
+// 일반 밤은 CAM 01~07, 나이트메어는 CAM 08~10까지. 처음 필요할 때 한 번씩만 준비한다
+const loaded = new Set();
+function preloadAll(rooms) {
+  const need = rooms.filter((r) => !loaded.has(r.id));
+  if (!need.length) return ready || Promise.resolve();
+  need.forEach((r) => loaded.add(r.id));
+  ready = (ready || Promise.resolve()).then(() => { bootTotal = rooms.length; bootBase = rooms.length - need.length; return feed.preload(need, bootStatus); }).catch((e) => { console.error(e); });
   return ready;
 }
+const roomsFor = (cfg) => (cfg.nightmare ? ROOMS : ROOMS.filter((r) => !r.nm));
 function startNight(n) {
   nightN = n; openPanel(null);
   const cfg = NIGHTS[n - 1];
@@ -113,10 +131,12 @@ function startNight(n) {
   reveal($('#brief-text'), cfg.brief.lines);
   mode = 'brief'; show('s-brief'); $('#ref-big').hidden = true;
   document.querySelectorAll('.refs .ref').forEach((b) => b.classList.remove('on'));
-  const go = $('#btn-go'), first = !ready, t0 = performance.now();
+  viewMode.nm = !!cfg.nightmare; pans.clear(); document.body.classList.toggle('nightmare', viewMode.nm);
+  buildRefs(cfg);
+  const list = roomsFor(cfg), go = $('#btn-go'), first = list.some((r) => !loaded.has(r.id)), t0 = performance.now();
   go.disabled = true; go.textContent = '카메라 연결 중…';
   if (!first) { $('#boot-line').textContent = '카메라 연결 확인'; $('#boot-sub').textContent = '이상 없음… 아마도.'; }
-  preloadAll().then(() => {
+  preloadAll(list).then(() => {
     // 이야기를 읽을 틈을 조금 준다
     const wait = Math.max(0, (first ? 1200 : 400) - (performance.now() - t0));
     setTimeout(() => {
@@ -141,16 +161,20 @@ function briefFrame(dt) {
 $('#btn-go').addEventListener('click', begin);
 
 // 근무 시작 전 참고용: 각 카메라(감시실 제외)의 정상 화면
-let refsDone = false;
-function buildRefs() {
+let refsDone = false, refsNm = null, big = null;
+function buildRefs(cfg) {
+  const nm = !!(cfg && cfg.nightmare);
+  if (refsNm === nm) return; refsNm = nm; refsDone = false;
   const L = $('#refs-l'), Rr = $('#refs-r');
-  L.innerHTML = '<p class="refs-head">정상 화면 기록</p>'; Rr.innerHTML = '<p class="refs-head">&nbsp;</p>';
-  [0, 1, 2, 3, 4, 5].forEach((ri, k) => {
+  L.innerHTML = '<p class="refs-head">정상 화면 기록</p>'; Rr.innerHTML = `<p class="refs-head">${nm ? '눌러서 좌우로 돌려 보기' : '&nbsp;'}</p>`;
+  const list = nm ? [0, 1, 2, 3, 4, 5, 7, 8, 9] : [0, 1, 2, 3, 4, 5], half = nm ? 5 : 3;
+  document.querySelector('#s-brief').classList.toggle('nm', nm);
+  list.forEach((ri, k) => {
     const r = ROOMS[ri], b = document.createElement('button');
     b.type = 'button'; b.className = 'ref'; b.dataset.ri = ri;
     b.innerHTML = `<canvas width="320" height="180" aria-hidden="true"></canvas><span><b>${r.cam}</b>${r.name}</span>`;
     b.setAttribute('aria-label', `${r.cam} ${r.name} 정상 화면 크게 보기`);
-    (k < 3 ? L : Rr).appendChild(b);
+    (k < half ? L : Rr).appendChild(b);
   });
 }
 function drawRefs() {
@@ -160,18 +184,33 @@ function drawRefs() {
   }
   document.querySelectorAll('.refs .ref').forEach((b, i) => setTimeout(() => b.classList.add('on'), 120 * i));
 }
-buildRefs();
+buildRefs(NIGHTS[0]);
+// 크게 보기. 나이트메어에서는 왼쪽/가운데/오른쪽 방향을 돌려 볼 수 있다(A·D, ←·→, 화면 양옆 누르기)
+const DIRS = [[PAN.yaw, '왼쪽'], [0, '정면'], [-PAN.yaw, '오른쪽']];
+function drawBig() {
+  const el = $('#ref-big'), r = ROOMS[big.ri], nm = viewMode.nm, [yw, nameD] = DIRS[big.d];
+  const keep = pans.get(r.id); pans.set(r.id, [nm ? yw : 0, 0]);
+  el.querySelector('canvas').getContext('2d').drawImage(feed.bake(r, null, false), 0, 0, 640, 360);
+  if (keep) pans.set(r.id, keep); else pans.delete(r.id);
+  el.querySelector('figcaption').textContent = nm ? `${r.cam} ${r.name} · 정상 상태 · ${nameD}  (◀ A · D ▶)` : `${r.cam} ${r.name} · 정상 상태`;
+}
+function turnBig(k) { if (!big || !viewMode.nm) return; const d = Math.max(0, Math.min(2, big.d + k)); if (d !== big.d) { big.d = d; snd.switchCam(); drawBig(); } }
 document.querySelector('#s-brief').addEventListener('click', (e) => {
-  const big = $('#ref-big'), b = e.target.closest('.ref');
-  if (b) {
-    const r = ROOMS[+b.dataset.ri];
-    big.querySelector('canvas').getContext('2d').drawImage(feed.bake(r, null, false), 0, 0, 640, 360);
-    big.querySelector('figcaption').textContent = `${r.cam} ${r.name} · 정상 상태`;
-    big.hidden = false; return;
+  const el = $('#ref-big'), b = e.target.closest('.ref');
+  if (b) { big = { ri: +b.dataset.ri, d: 1 }; drawBig(); el.hidden = false; return; }
+  if (e.target.closest('#ref-big')) {
+    const cv = el.querySelector('canvas'), rc = cv.getBoundingClientRect(), fx = (e.clientX - rc.left) / rc.width;
+    if (viewMode.nm && e.target === cv && fx < 0.25) return turnBig(-1);
+    if (viewMode.nm && e.target === cv && fx > 0.75) return turnBig(1);
+    el.hidden = true;
   }
-  if (e.target.closest('#ref-big')) big.hidden = true;
 });
-window.addEventListener('keydown', (e) => { if (!$('#ref-big').hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { $('#ref-big').hidden = true; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+window.addEventListener('keydown', (e) => {
+  if ($('#ref-big').hidden) return;
+  if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { $('#ref-big').hidden = true; e.preventDefault(); e.stopImmediatePropagation(); }
+  else if (e.code === 'KeyA' || e.code === 'ArrowLeft') { turnBig(-1); e.preventDefault(); e.stopImmediatePropagation(); }
+  else if (e.code === 'KeyD' || e.code === 'ArrowRight') { turnBig(1); e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 
 // ───────── 근무
 const hooks = {
@@ -203,6 +242,7 @@ const hooks = {
     addLog('시스템', `${ROOMS[cam].cam} 신호 간섭`);
   },
   spawned(an) { if (an.cam !== sess.room && Math.random() < 0.6) snd.cue(an.kind); },
+  sees(an) { return !viewMode.nm || inView(ROOMS[an.cam], an); },
 };
 
 function begin() {
@@ -214,13 +254,15 @@ function begin() {
   $('#log').innerHTML = '';
   $('#night-label').textContent = `${sess.cfg.date} · ${sess.cfg.name}`;
   buildCams();
-  addLog('시스템', '감시 시스템 가동. 카메라 6대 연결됨.');
+  pans.clear(); held.clear();
+  addLog('시스템', `감시 시스템 가동. 카메라 ${sess.cams.length}대 연결됨.${sess.cfg.nightmare ? ' 원격 방향 조절 사용 가능.' : ''}`);
   mode = 'play'; show('s-game'); snd.static(0.5, 0.18);
 }
 
 function buildCams() {
   $('#cams').innerHTML = sess.cams.map((ri, i) => `<button class="cam${i === sess.cur ? ' on' : ''}" data-i="${i}" aria-label="${ROOMS[ri].cam} ${ROOMS[ri].name}"><canvas width="256" height="144"></canvas><span>${ROOMS[ri].cam.replace('CAM ', '')} · ${ROOMS[ri].name}</span></button>`).join('');
   thumbs = [...$('#cams').querySelectorAll('canvas')].map((c) => c.getContext('2d'));
+  $('#cams').classList.toggle('many', sess.cams.length > 8);
 }
 $('#cams').addEventListener('click', (e) => { const b = e.target.closest('.cam'); if (b) select(+b.dataset.i); });
 
@@ -252,9 +294,10 @@ function openReport() {
 }
 function renderReport() {
   $('#rep-cams').innerHTML = sess.cams.map((ri, i) => `<button data-c="${i}" aria-pressed="${i === repCam}">${ROOMS[ri].cam} ${ROOMS[ri].name}</button>`).join('');
-  $('#rep-kinds').innerHTML = CATEGORIES.map((k, i) => `<button data-k="${k.id}" aria-pressed="${k.id === repKind}"><kbd>${i + 1}</kbd>${k.label}<small>${k.desc}</small></button>`).join('');
+  $('#rep-kinds').innerHTML = kinds().map((k, i) => `<button data-k="${k.id}" aria-pressed="${k.id === repKind}"><kbd>${i + 1}</kbd>${k.label}<small>${k.desc}</small></button>`).join('');
   $('#rep-send').disabled = !repKind;
 }
+const kinds = () => CATEGORIES.filter((k) => !k.nm || (sess && sess.cfg.nightmare));
 function closeReport() { $('#m-report').hidden = true; if (mode === 'report') mode = 'play'; }
 $('#rep-cams').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { repCam = +b.dataset.c; snd.write(0.22); renderReport(); } });
 $('#rep-kinds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { repKind = b.dataset.k; snd.write(0.3); renderReport(); } });
@@ -294,7 +337,8 @@ function pause(on) {
 $('#btn-resume').addEventListener('click', () => pause(false));
 $('#btn-quit').addEventListener('click', () => { $('#m-pause').hidden = true; toTitle(); });
 function toTitle() {
-  resetOverlays(); sess = null; dying = null; mode = 'title'; snd.setTension(0);
+  resetOverlays(); sess = null; held.clear(); snd.servo && snd.servo(false);
+  viewMode.nm = false; pans.clear(); document.body.classList.remove('nightmare'); dying = null; mode = 'title'; snd.setTension(0);
   renderTitle(); show('s-title');
 }
 
@@ -367,8 +411,9 @@ function showResult({ head, title, lines, sum, next, nextLabel }) {
 function finishNight(sum) {
   const n = sum.n;
   data.records[n] = Math.max(data.records[n] || 0, sum.score);
-  if (n < 3) data.unlocked = Math.max(data.unlocked, n + 1); else data.cleared = true;
+  if (n < 3) data.unlocked = Math.max(data.unlocked, n + 1); else if (n === 3) data.cleared = true;
   save(data); snd.ok();
+  if (NIGHTS[n - 1].nightmare) return showResult({ head: '근무 일지 · 철거 전날', title: '나이트메어 근무 완료', lines: NM_ENDING, sum, next: toTitle, nextLabel: '처음으로' });
   if (n === 3) return showResult({ head: '근무 일지 · 최종', title: '06:00', lines: ENDING, sum, next: toTitle, nextLabel: '처음으로' });
   const comment = sum.missed === 0 && sum.wrong === 0 ? '흠잡을 데 없는 근무였다.' : sum.missed > 2 ? '처리하지 못한 것들이 아직 건물 안에 남아 있다.' : '무사히 아침을 맞았다.';
   showResult({ head: `근무 일지 · ${NIGHTS[n - 1].date}`, title: `${NIGHTS[n - 1].name} 근무 완료`, lines: ['06:00. 교대 시간이 되었다.', comment], sum, next: () => startNight(n + 1), nextLabel: '다음 밤' });
@@ -401,6 +446,9 @@ function gameFrame(dt) {
   for (const k in smear) { smear[k].a -= dt / 28; if (smear[k].a <= 0) delete smear[k]; }
   if (osdMsg) { osdMsg.t -= dt; if (osdMsg.t <= 0) osdMsg = null; }
   const ri = sess.room;
+  let panned = false;
+  if (sess.cfg.nightmare && mode === 'play' && held.size) { let a = 0, b = 0; for (const k of held) if (PANK[k]) { a += PANK[k][0]; b += PANK[k][1]; } if (a || b) panned = turn(a * 0.85 * dt, b * 0.55 * dt); }
+  panSnd = Math.max(0, panSnd - dt); snd.servo && snd.servo(panSnd > 0);
   const an = sess.anoms.get(ri);
   const gl = ghostFrame(dt, ri, an);
   const view = (x) => (x && x.vanish != null ? null : x); // 사라진 인물은 그리지 않는다
@@ -423,11 +471,12 @@ function gameFrame(dt) {
   // 화면 흔들림은 지금 벌어지는 연출에서 매 프레임 정한다(연출 도중 카메라를 바꿔도 흔들림이 남지 않게)
   $('#s-game').classList.toggle('shake', !!jump || (!!hand && hand.t <= 0.18));
   const sm = smear[ri], osd = osdFor(an);
+  if (sess.cfg.nightmare) { const p = pans.get(ROOMS[ri].id) || [0, 0]; osd.pan = [p[0], p[1], PAN.yaw]; }
   if (osdMsg) osd.label = Math.random() < 0.88 ? osdMsg.text : `${ROOMS[ri].cam}  ▒▒▒`;
   const opt = { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: gl.draw || false, hand: hv, smear: sm ? sm.a : 0, smearX: sm ? sm.x : 0 };
   if (gl.draw === 'self' && ghost) { const k = Math.min(1, (4.5 - ghost.show) / 3.2), e = k * k * (3 - 2 * k); opt.zoom = { s: 1 + e * 1.9, x: 0.5, y: 0.46 }; }
   if (gl.draw === 'sub') { feed.present(feedCtx, ROOMS[ri], { kind: 'scare', mode: 'face' }, clock, osd, { glitch: 0.1 }); frameT = 0; }
-  else if (!jump && frameDue(dt, glitch > 0.6 || gl.start || !!hv || !!osdMsg || gl.draw === 'self')) feed.present(feedCtx, ROOMS[ri], view(an), clock, osd, opt);
+  else if (!jump && frameDue(dt, glitch > 0.6 || gl.start || !!hv || !!osdMsg || gl.draw === 'self' || (panned && frameT > 0.04))) feed.present(feedCtx, ROOMS[ri], view(an), clock, osd, opt);
   thumbT -= dt;
   if (thumbT <= 0 && thumbs.length) {
     thumbT = 0.07;
@@ -557,15 +606,16 @@ function frame(now) {
 window.addEventListener('pointerdown', () => snd.init(), { once: true });
 window.addEventListener('keydown', (e) => {
   snd.init();
-  const c = e.code, digit = /^Digit([1-9])$/.exec(c)?.[1] ?? /^Numpad([1-9])$/.exec(c)?.[1];
+  const c = e.code, digit = /^Digit([0-9])$/.exec(c)?.[1] ?? /^Numpad([0-9])$/.exec(c)?.[1];
+  if (PANK[c] && sess && sess.cfg.nightmare) { held.add(c); if (mode === 'play') return; }
   if (mode === 'play') {
-    if (digit) select(+digit - 1);
+    if (digit) select(digit === '0' ? 9 : +digit - 1);
     else if (c === 'ArrowRight') select((sess.cur + 1) % sess.cams.length);
     else if (c === 'ArrowLeft') select((sess.cur - 1 + sess.cams.length) % sess.cams.length);
     else if (c === 'KeyR' || c === 'Space') { e.preventDefault(); openReport(); }
     else if (c === 'Escape') pause(true);
   } else if (mode === 'report') {
-    if (digit && +digit <= CATEGORIES.length) { repKind = CATEGORIES[+digit - 1].id; snd.write(0.3); renderReport(); }
+    if (digit && +digit >= 1 && +digit <= kinds().length) { repKind = kinds()[+digit - 1].id; snd.write(0.3); renderReport(); }
     else if (c === 'ArrowRight' || c === 'ArrowLeft') { repCam = (repCam + (c === 'ArrowRight' ? 1 : -1) + sess.cams.length) % sess.cams.length; snd.write(0.22); renderReport(); }
     else if (c === 'Enter') { e.preventDefault(); sendReport(); }
     else if (c === 'Escape') closeReport();
@@ -575,7 +625,17 @@ window.addEventListener('keydown', (e) => {
     if (c === 'Escape') openPanel(null);
   }
 });
-window.addEventListener('blur', () => pause(true));
+window.addEventListener('keyup', (e) => held.delete(e.code));
+window.addEventListener('blur', () => { held.clear(); pause(true); });
+// 나이트메어: 메인 화면을 끌어서 카메라를 돌린다(터치·마우스)
+let drag = null;
+$('#feed').addEventListener('pointerdown', (e) => { if (sess && sess.cfg.nightmare && mode === 'play') { drag = { x: e.clientX, y: e.clientY }; $('#feed').setPointerCapture(e.pointerId); } });
+$('#feed').addEventListener('pointermove', (e) => {
+  if (!drag || !sess || mode !== 'play' || bo) return;
+  const r = $('#feed').getBoundingClientRect(), dx = (e.clientX - drag.x) / r.width, dy = (e.clientY - drag.y) / r.height;
+  drag = { x: e.clientX, y: e.clientY }; turn(dx * 1.6, -dy * 0.9);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('#feed').addEventListener(ev, () => { drag = null; });
 
 applySettings(); renderTitle();
 requestAnimationFrame(frame);

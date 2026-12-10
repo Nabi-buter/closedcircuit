@@ -1,7 +1,7 @@
 // CCTV 영상 렌더러.
 // 1) 굽기(bake): 3D 장면을 찍고 색보정+흐림까지 한 장으로 만들어 캐시(정적 장면이므로 매 프레임 다시 찍을 필요가 없다)
 // 2) 출력(present): 광각 왜곡 → 반전/찢김 → 노이즈 → 롤링 바 → 비네팅 → OSD
-import { W, H, renderRoom, prepare, ghostHand, ghostPortrait } from './world.js';
+import { W, H, renderRoom, prepare, ghostHand, ghostPortrait, panKey, mode } from './world.js';
 import { tex } from './tex.js';
 import { handImage, smearImage } from './kit.js';
 import { loadGhost } from './ghost.js';
@@ -26,7 +26,7 @@ export class Feed {
   }
 
   // 캐시 키: 같은 모습이면 같은 키. 인물은 접근 정도를 20단계로 끊어 굽는다(조금씩 '움직인' 것처럼 보인다)
-  key(room, an, t, gl) { return this.key0(room, an, t) + (gl ? '|g' + gl : ''); }
+  key(room, an, t, gl) { return this.key0(room, an, t) + (gl ? '|g' + gl : '') + panKey(room.id) + (mode.nm ? '|N' : ''); }
   key0(room, an, t) {
     if (!an || an.kind === 'camera') return room.id;
     if (an.kind === 'light') return Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86 ? room.id : room.id + '|dark';
@@ -157,5 +157,14 @@ export class Feed {
     if (Math.floor(t * 1.4) % 2 === 0) { ctx.fillStyle = '#d23b2b'; ctx.beginPath(); ctx.arc(pad + fs * 0.4, ch - pad - fs * 0.5, fs * 0.32, 0, Math.PI * 2); ctx.fill(); }
     txt('REC', pad + fs, ch - pad - fs);
     txt(o.tag || 'SEWON B-WING', cw - pad, ch - pad - fs, 'right', 'rgba(230,235,224,.7)');
+    if (o.pan) { // 나이트메어: 카메라 방향(PTZ) 표시
+      const [yw, pt] = o.pan, bw = cw * 0.18, bx = cw / 2 - bw / 2, by = ch - pad - fs * 0.45, k = -yw / o.pan[2];
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 6);
+      ctx.fillStyle = 'rgba(230,235,224,.55)'; ctx.fillRect(bx, by, bw, 2); ctx.fillRect(cw / 2 - 1, by - 4, 2, 10);
+      ctx.fillStyle = '#e6ebe0'; ctx.fillRect(cw / 2 + k * bw / 2 - 3, by - 6, 6, 14);
+      const deg = (r) => `${r > 0.004 ? '+' : r < -0.004 ? '−' : ' '}${String(Math.round(Math.abs(r) * 57.3)).padStart(2, '0')}°`;
+      ctx.font = `700 ${Math.round(fs * 0.8)}px "Nanum Gothic Coding", monospace`;
+      txt(`PAN ${deg(-yw)}  TILT ${deg(pt)}`, cw / 2, by - fs * 1.25, 'center', 'rgba(230,235,224,.8)');
+    }
   }
 }

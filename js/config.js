@@ -8,6 +8,7 @@ export const CATEGORIES = [
   { id: 'figure',  label: '미확인 인물', desc: '사람 또는 형체' },
   { id: 'light',   label: '조명 이상', desc: '조명이 꺼지거나 깜박임' },
   { id: 'camera',  label: '영상 장애', desc: '반전·왜곡·시간 오류' },
+  { id: 'color',   label: '색 변화', desc: '물체의 색이 달라짐', nm: true }, // 나이트메어 전용
 ];
 
 const H = (h, m = 0) => h + m / 60;
@@ -130,6 +131,55 @@ export const NIGHTS = [
       { at: H(5, 55), msg: ['관리팀', '근무자님, 지금 감시실에 계신 거 맞으시죠?'] },
     ],
   },
+  {
+    n: 4, nightmare: true, name: '나이트메어', date: '11/17', duration: 420, grace: 10, spawn: [10, 16],
+    maxActive: 7, figureLimit: 56, watchVanish: [1.5, 2.5], scareHit: 34,
+    integrity: { drain: 0.08, per: 0.27, restore: 9, wrong: 0.06 },
+    kinds: { missing: 3, moved: 3, extra: 2, color: 3, figure: 3, light: 1, camera: 2 },
+    cams: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    brief: {
+      title: '야간 감시 업무 안내 — 철거 하루 전',
+      lines: [
+        'B동 철거가 하루 미뤄졌습니다. 오늘 밤도 근무를 부탁드립니다.',
+        '카메라 세 대(화장실·탕비실·기계실)가 추가로 연결되었습니다. CAM 07도 처음부터 켜져 있습니다.',
+        '모든 카메라는 이제 방향을 돌릴 수 있습니다. 화면에 보이는 곳이 전부가 아닙니다.',
+        '물건의 색이 바뀌는 일이 있습니다. 색이 달라 보이면 보고하십시오.',
+        '그것은 화면 밖에서도 다가옵니다. 카메라를 돌려 외면하는 것도 보지 않는 것입니다.',
+        '어젯밤 근무자는 아직 연락이 되지 않습니다.',
+      ],
+    },
+    events: [
+      { at: H(0, 5), msg: ['관리팀', '어제는… 수고하셨습니다. 오늘도 부탁드립니다.'] },
+      { at: H(0, 40), ghost: 'thumb' },
+      { at: H(1, 0), sfx: 'knock' },
+      { at: H(1, 20), ghost: 'hand' },
+      { at: H(1, 40), msg: ['발신자 불명', '화장실 첫째 칸은 열지 마세요.'] },
+      { at: H(1, 42), force: { cam: 7, kind: 'extra', target: 'feet' } },
+      { at: H(2, 10), ghost: 'sub' },
+      { at: H(2, 30), ghost: 'self', cam: 6 },
+      { at: H(2, 50), sfx: 'steps' },
+      { at: H(3, 0), flicker: 2.5 },
+      { at: H(3, 20), ghost: 'osd', text: '왜 돌려 봐?' },
+      { at: H(3, 30), ghost: 'flash' },
+      { at: H(3, 50), msg: ['관리팀', '기계실 보일러가 꺼졌다는 신고가 있었습니다. 확인 바랍니다.'] },
+      { at: H(4, 10), ghost: 'hand' },
+      { at: H(4, 20), force: { cam: 9, kind: 'figure' } },
+      { at: H(4, 40), msg: ['발신자 불명', '뒤도 돌려 볼 수 있으면 좋을 텐데'] },
+      { at: H(4, 41), sfx: 'breath' },
+      { at: H(5, 0), ghost: 'thumb' },
+      { at: H(5, 20), ghost: 'blackout' },
+      { at: H(5, 35), ghost: 'look', cam: 6 },
+      { at: H(5, 50), msg: ['관리팀', '조금만 더 버텨 주세요.'] },
+    ],
+  },
+];
+
+export const NM_ENDING = [
+  '06:00.',
+  '철거 업체의 트럭이 정문 앞에 섰다.',
+  '모니터를 끄기 전에, 마지막으로 CAM 07을 끝까지 돌려 보았다.',
+  '의자 뒤에는 아무도 없었다. 의자에도.',
+  '그런데 화면 구석의 녹화 표시는 아직 깜빡이고 있다. 누군가 이 화면을 보고 있다.',
 ];
 
 export const ENDING = [

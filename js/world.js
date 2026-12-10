@@ -3,6 +3,12 @@ import { T, Rig, facePlate } from './kit.js';
 import { figure, posture } from './ghost.js';
 
 export const W = 640, H = 360;
+// 나이트메어: 카메라 방향(방 id → [좌우, 위아래] 라디안). 기본 방향에서 돌린 만큼
+export const pans = new Map();
+export const PAN = { yaw: 0.72, up: 0.14, down: 0.32 };
+// 나이트메어 전용 물체(nm)는 나이트메어에서만 보인다(일반 밤 화면은 그대로)
+export const mode = { nm: false };
+export const panKey = (id) => { const p = pans.get(id); return p && (p[0] || p[1]) ? `|p${p[0].toFixed(3)},${p[1].toFixed(3)}` : ''; };
 let renderer = null, env = null;
 const built = new Map();
 
@@ -24,7 +30,7 @@ function build(room) {
   for (const o of room.objects) {
     const a = o.make(root, R, false), b = o.alt ? o.make(root, R, true) : null;
     if (b) b.visible = false;
-    objs.set(o.id, [a, b]);
+    objs.set(o.id, [a, b, !!o.nm]);
   }
   for (const e of room.extras) { const g = e.make(root, R); g.visible = false; extras.set(e.id, g); }
   // 잠깐 비치는 그것(이상 현상과 별개)
@@ -38,7 +44,8 @@ function build(room) {
   root.traverse((m) => { if (m.isMesh && !m.userData.noShadow) { m.castShadow = true; m.receiveShadow = true; } });
   const v = room.view, cam = new T.PerspectiveCamera(v.fov ?? 60, W / H, 0.05, 90);
   cam.position.set(...v.pos); cam.lookAt(new T.Vector3(...v.look));
-  return { scene, R, objs, extras, figs, ghost, self, cam, scareLight, plate };
+  const q0 = cam.quaternion.clone();
+  return { q0, scene, R, objs, extras, figs, ghost, self, cam, scareLight, plate };
 }
 
 // 굽기: 장면을 찍어 2D 캔버스(c)에 옮긴다
@@ -46,10 +53,18 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
   if (!renderer) init();
   let b = built.get(room.id);
   if (!b) { b = build(room); built.set(room.id, b); }
-  for (const [id, [a, alt]] of b.objs) {
-    const miss = !!(an && an.kind === 'missing' && an.target === id), mv = !!(an && an.kind === 'moved' && an.target === id);
-    a.visible = !miss && !(mv && alt); if (alt) alt.visible = mv;
+  { // 카메라 방향: 기본 방향에서 좌우(세계 수직축)·위아래(카메라 가로축)로 돌린다
+    const p = pans.get(room.id) || [0, 0];
+    b.cam.quaternion.copy(b.q0);
+    if (p[0] || p[1]) { b.cam.rotateOnWorldAxis(new T.Vector3(0, 1, 0), p[0]); b.cam.rotateX(p[1]); }
+    b.cam.updateMatrixWorld();
   }
+  for (const [id, [a, alt, nm]] of b.objs) {
+    const miss = !!(an && an.kind === 'missing' && an.target === id), mv = !!(an && an.kind === 'moved' && an.target === id);
+    a.visible = !miss && !(mv && alt) && (!nm || mode.nm); if (alt) alt.visible = mv;
+  }
+  // 색 변화(나이트메어): 물체의 재질을 같은 밝기의 다른 색으로 바꿔 찍는다
+  for (const o of room.objects) if (o.tint) { const [a, alt] = b.objs.get(o.id); const on = !!(an && an.kind === 'color' && an.target === o.id); tint(a, on ? o.tint : 0); if (alt) tint(alt, on ? o.tint : 0); }
   for (const [id, g] of b.extras) g.visible = !!(an && an.kind === 'extra' && an.target === id);
   b.figs.flat().forEach((g) => (g.visible = false));
   b.scareLight.intensity = 0; b.plate.visible = false;
@@ -89,6 +104,33 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
   c.drawImage(renderer.domElement, 0, 0, W, H);
 }
 
+// 인물이 지금 카메라 방향의 화면 안에 있는가(나이트메어에서 '지켜보는' 판정)
+export function inView(room, an) {
+  const b = built.get(room.id), f = room.figures[an.target]; if (!b || !f) return true;
+  const p = pans.get(room.id) || [0, 0], k = (an.p || 0) ** 2;
+  const x = f.from[0] + (f.to[0] - f.from[0]) * k, z = f.from[1] + (f.to[1] - f.from[1]) * k, y = (room.ground ? room.ground(x, z) : 0) + 1.2;
+  b.cam.quaternion.copy(b.q0); if (p[0] || p[1]) { b.cam.rotateOnWorldAxis(new T.Vector3(0, 1, 0), p[0]); b.cam.rotateX(p[1]); }
+  b.cam.updateMatrixWorld(); const v = new T.Vector3(x, y, z).project(b.cam);
+  return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 1.05;
+}
+const _h = {}, _t = {};
+function tint(g, col) {
+  g.traverse((m) => {
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    const u = m.userData;
+    if (!u.m0) { if (!col) return; u.m0 = m.material; }
+    if (!col) { m.material = u.m0; return; }
+    const m0 = u.m0;
+    if (m0.emissive && m0.emissiveIntensity > 0 && m0.emissive.getHex() !== 0) return; // 빛나는 부분(전등·화면)은 그대로
+    if (!u.mt || u.mtc !== col) {
+      u.mt = m0.clone(); u.mtc = col;
+      const t = new T.Color(col); t.getHSL(_t); m0.color.getHSL(_h);
+      // 아주 어두운 부분(바퀴·틈)은 그대로 두고, 나머지는 밝기를 거의 유지한 채 색만 바꾼다
+      if (_h.l > 0.05) u.mt.color.setHSL(_t.h, Math.max(0.55, _t.s * 0.9), Math.min(0.6, Math.max(_h.l * 0.85, 0.2)));
+    }
+    m.material = u.mt;
+  });
+}
 const FACE_UP = 0.035, FACE_FWD = 0.07, FACE_D = 0.23; // 튀어나오는 얼굴: 머리 뼈에서 얼굴 가운데까지, 렌즈에서 얼굴까지
 // 게임 오버 연출: 'behind'는 정해진 자리(감시실이면 의자 바로 뒤), 'face'는 렌즈 바로 앞
 function placeScare(room, b, an) {

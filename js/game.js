@@ -35,13 +35,13 @@ export class Session {
       this.next = rnd(a, b) * (1 - 0.35 * p);
     }
     // 정해진 이상 현상: 이미 다른 이상이 있는 카메라를 덮어쓰지 않는다(바르게 보고했는데 그 사이 바뀌어 오보가 되는 일이 없게)
-    if (!this.hold) this.forced = this.forced.filter((f) => (this.anoms.has(f.cam) ? true : (this.spawn(f.cam, f.kind), false)));
+    if (!this.hold) this.forced = this.forced.filter((f) => (this.anoms.has(f.cam) ? true : (this.spawn(f.cam, f.kind, f.target), false)));
     const lim = this.cfg.figureLimit, [w0, w1] = this.cfg.watchVanish ?? [1.5, 2.5];
     for (const an of [...this.anoms.values()]) {
       if (an.kind !== 'figure') continue;
       // 보고서를 쓰거나 보고를 확인하는 동안에는 멈춘다(바르게 보고했는데 그 사이 튀어나와 오보가 되는 일이 없게)
       if (this.hold) continue;
-      const dts = dt * this.speed, watched = an.cam === this.room;
+      const dts = dt * this.speed, watched = an.cam === this.room && (!this.hooks.sees || this.hooks.sees(an)); // 나이트메어: 카메라를 돌려 화면 밖에 두면 보지 않는 것
       if (an.vanish != null) { // 사라진 뒤 잠깐의 정적, 그리고 화면 앞에 튀어나온다
         an.vanish -= dts;
         if (an.vanish <= 0) this.scare(an, false);
@@ -79,15 +79,16 @@ export class Session {
   options(ri) {
     const r = ROOMS[ri], o = {};
     const add = (kind, a) => { (o[kind] ||= []).push(a); };
-    r.objects.forEach((x) => { if (x.miss) add('missing', { target: x.id }); if (x.alt) add('moved', { target: x.id }); });
-    r.extras.forEach((x) => add('extra', { target: x.id }));
+    const nm = !!this.cfg.nightmare; // nm: 나이트메어에서만(카메라를 돌려야 보이는 곳)
+    r.objects.forEach((x) => { if (x.nm && !nm) return; if (x.miss) add('missing', { target: x.id }); if (x.alt) add('moved', { target: x.id }); if (x.tint && nm) add('color', { target: x.id }); });
+    r.extras.forEach((x) => { if (!x.nm || nm) add('extra', { target: x.id }); });
     r.figures.forEach((_, i) => add('figure', { target: i }));
     if (r.lights.length) add('light', { target: 0 });
     for (const v of ['mirror', 'tear', 'clock']) add('camera', { target: 0, variant: v });
     return o;
   }
 
-  spawn(forceCam, forceKind) {
+  spawn(forceCam, forceKind, forceTarget) {
     let cam = forceCam;
     if (cam == null) {
       const free = this.cams.filter((c) => !this.anoms.has(c));
@@ -105,7 +106,7 @@ export class Session {
       for (const [k, v] of w) if ((r -= v) <= 0) { kind = k; break; }
     }
     if (!opts[kind]) return;
-    const an = { cam, kind, ...pick(opts[kind]), t0: this.t, p: 0 };
+    const an = { cam, kind, ...(opts[kind].find((o) => forceTarget != null && o.target === forceTarget) || pick(opts[kind])), t0: this.t, p: 0 };
     if (an.variant === 'clock') an.frozen = this.hour;
     this.anoms.set(cam, an); this.stats.spawned++;
     this.hooks.spawned && this.hooks.spawned(an);

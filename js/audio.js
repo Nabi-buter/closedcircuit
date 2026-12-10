@@ -256,5 +256,17 @@ export class Sound {
     const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 600; fl.Q.value = 2; o.connect(fl);
     this.out(fl, t, 0.3, 0.12, 1.4, 0.2); o.start(t); lfo.start(t); o.stop(t + 1.8); lfo.stop(t + 1.8);
   }
+  // 나이트메어: 카메라를 돌리는 동안 나는 작은 모터 소리(지잉)
+  servo(on) {
+    if (!this.ac) return;
+    if (!this.sv) {
+      const o = this.ac.createOscillator(), o2 = this.ac.createOscillator(), f = this.ac.createBiquadFilter(), g = this.ac.createGain();
+      o.type = 'sawtooth'; o.frequency.value = 118; o2.type = 'square'; o2.frequency.value = 237; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2; g.gain.value = 0;
+      o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master); o.start(); o2.start(); this.sv = { g, on: false };
+    }
+    if (this.sv.on === on) return; this.sv.on = on;
+    this.sv.g.gain.setTargetAtTime(on ? 0.018 : 0, this.ac.currentTime, on ? 0.02 : 0.06);
+    if (!on) this.noise(0.03, { f: 1800, q: 3, peak: 0.03 }); // 멈출 때 '탁'
+  }
   play(id) { if (typeof this[id] === 'function') this[id](); }
 }
