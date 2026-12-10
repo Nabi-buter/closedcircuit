@@ -36,14 +36,14 @@
     <div class="panel" id="p-help" hidden>
       <h2>근무 수칙</h2>
       <ol class="rules">
-        <li>근무 시작 직후 모든 카메라를 둘러보고 <b>평소 모습</b>을 기억한다.</li>
+        <li>근무 시작 전 <b>카메라 점검</b>에서, 또는 근무 시작 직후 모든 카메라를 둘러보고 <b>평소 모습</b>을 기억한다.</li>
         <li>평소와 다른 점을 발견하면 <b>보고</b>한다. 카메라와 이상 종류가 모두 맞아야 처리된다.</li>
         <li>틀린 보고를 할 때마다 신호 무결성이 떨어지는 속도가 빨라진다(그날 밤 내내). 확인하는 동안에도 시간은 흐른다.</li>
         <li>신호 무결성은 평소에도 조금씩 떨어지고, 이상을 방치할수록 더 빨리 떨어진다. 바르게 보고하면 회복된다.</li>
         <li>신호 무결성이 0%가 되거나 방치된 이상이 여섯 개(나이트메어는 일곱 개)가 되면 감시 체계가 무너진다.</li>
         <li>사람의 형체는 보지 않는 사이 카메라로 다가온다. 지켜보고 있어도 안 된다. 보이면 바로 다른 화면으로 넘기고, 보고한다.</li>
         <li>잠깐 비쳤다가 사라지는 것(스쳐 가는 형체, 렌즈에 붙었다 떨어지는 손, 화면에 뜨는 글씨, 정전)은 <b>보고하지 않는다.</b> 화면에 남아 있는 이상만 보고한다.</li>
-        <li class="keys-nm">나이트메어: 카메라를 돌려 화면 밖까지 살핀다. 색이 바뀐 물건도 보고한다. 카메라를 돌려 형체를 화면 밖에 두는 것은 보지 않는 것이다.</li>
+        <li class="keys-nm">나이트메어: 카메라를 돌려 화면 밖까지 살핀다. 색이나 크기가 바뀐 물건, 바닥에 생긴 발자국도 보고한다. 카메라를 돌려 형체를 화면 밖에 두는 것은 보지 않는 것이다.</li>
         <li>06:00까지 자리를 지킨다.</li>
       </ol>
       <table class="keys">
@@ -66,7 +66,6 @@
 
   <!-- 브리핑 -->
   <section id="s-brief" class="screen">
-    <aside class="refs" id="refs-l" aria-label="정상 화면 참고 CAM 01-03"></aside>
     <article class="memo">
       <p class="memo-head">세원빌딩 관리팀 <span id="brief-date"></span></p>
       <h2 id="brief-title"></h2>
@@ -79,10 +78,19 @@
           <p id="boot-sub"></p>
         </div>
       </div>
-      <button id="btn-go" class="primary" disabled>카메라 연결 중…</button>
+      <div class="go-row">
+        <button id="btn-check" class="ghost" disabled>카메라 점검</button>
+        <button id="btn-go" class="primary" disabled>카메라 연결 중…</button>
+      </div>
     </article>
-    <aside class="refs" id="refs-r" aria-label="정상 화면 참고 CAM 04-06"></aside>
-    <div id="ref-big" hidden><figure><canvas width="640" height="360"></canvas><figcaption></figcaption></figure></div>
+    <div id="ref-big" hidden role="dialog" aria-label="카메라 점검">
+      <div class="chk">
+        <div class="chk-head"><b>카메라 점검</b><span>이상 현상이 없는 평소 화면입니다. 근무 전에 기억해 두십시오.</span><button id="chk-close" class="ghost">닫기 <kbd>Esc</kbd></button></div>
+        <canvas id="chk-view" width="1280" height="720"></canvas>
+        <div class="chk-cams" id="chk-cams"></div>
+        <p class="chk-help" id="chk-help"></p>
+      </div>
+    </div>
   </section>
 
   <!-- 근무 -->

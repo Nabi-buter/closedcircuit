@@ -103,7 +103,7 @@ const lobby = {
   },
   objects: [
     // ── 나이트메어: 돌려 봐야 보이는 곳(왼쪽 벽 앞쪽: 자판기, 오른쪽 벽 앞쪽: 우편함·AED)
-    { id: 'vending', alt: true, nm: true, tint: 0x2a8a4a, make(root, R, alt) {
+    { id: 'vending', size: false, alt: true, nm: true, tint: 0x2a8a4a, make(root, R, alt) {
       const g = alt ? grp(root, -3.75, 0, -1.9, PI / 2 + 0.35) : grp(root, -4.08, 0, -1.6, PI / 2);
       box(g, M('vend', { color: 0xa83228, rough: 0.4, metal: 0.2 }), 0.9, 1.85, 0.75, 0, 0, 0, { r: 0.02 });
       slab(g, R.em(0xe8f0e0, 0.55), -0.4, 0.75, 0.376, 0.18, 1.7, 0.38);
@@ -111,7 +111,7 @@ const lobby = {
       box(g, MAT.black, 0.5, 0.18, 0.04, -0.1, 0.18, 0.37); box(g, MAT.plastic, 0.12, 0.3, 0.03, 0.3, 1.0, 0.38);
       return g;
     } },
-    { id: 'mailbox', alt: true, nm: true, tint: 0x2a6ad0, make(root, R, alt) {
+    { id: 'mailbox', size: false, alt: true, nm: true, tint: 0x2a6ad0, make(root, R, alt) {
       const g = grp(root, 4.48, 1.15, -1.5, -PI / 2), m = M('mail', { color: 0x9a9890, rough: 0.4, metal: 0.5, tex: 'metal', bump: 0.1 });
       box(g, m, 0.9, 0.6, 0.25, 0, 0, 0.12);
       for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const ox = -0.33 + j * 0.22, oy = 0.06 + i * 0.19; if (alt && i === 1 && j === 2) { const d = grp(g, ox - 0.1, oy, 0.25, -1.3); box(d, m, 0.2, 0.16, 0.01, 0.1, 0, 0); slab(g, MAT.black, ox - 0.09, oy + 0.01, 0.2, ox + 0.09, oy + 0.15, 0.245); ball(g, MAT.paper, 0.05, ox, oy + 0.04, 0.24, 1.4, 0.3, 1, 6); } else { box(g, M('mailslot', { color: 0x3a3a38, rough: 0.5 }), 0.18, 0.012, 0.005, ox, oy + 0.12, 0.25); } }
@@ -196,7 +196,7 @@ const corridor = {
       for (const k of [-0.5, 0.5]) box(g, MAT.dsteel, 0.04, 0.42, 0.3, k, 0, 0); box(g, MAT.lwood, 1.2, 0.04, 0.34, 0, 0.42, 0, { r: 0.01 });
       return g;
     } },
-    { id: 'door', alt: true, tint: 0x8a2a2a, make: (root, R, alt) => door(R, root, 1.2, 0, -6.5, -PI / 2, { window: true, open: alt ? 0.7 : 0, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '202', w / 2, h / 2 + 2, h * 0.6, '#2a2a26'); } }) },
+    { id: 'door', size: false, alt: true, tint: 0x8a2a2a, make: (root, R, alt) => door(R, root, 1.2, 0, -6.5, -PI / 2, { window: true, open: alt ? 0.7 : 0, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '202', w / 2, h / 2 + 2, h * 0.6, '#2a2a26'); } }) },
     { id: 'ext', miss: true, alt: true, tint: 0x2a6ad0, make(root, R, alt) {
       const g = alt ? grp(root, 0.25, 0.09, -4.8, 0.6) : grp(root, -1.12, 0.45, -7.4, PI / 2);
       const b = grp(g); if (alt) b.rotation.z = PI / 2;
@@ -404,7 +404,7 @@ const storage = {
   },
   objects: [
     // ── 나이트메어: 오른쪽 벽(배전함), 앞쪽 왼편(플라스틱 상자)
-    { id: 'fuse', alt: true, nm: true, tint: 0x2a6ad0, make(root, R, alt) {
+    { id: 'fuse', size: false, alt: true, nm: true, tint: 0x2a6ad0, make(root, R, alt) {
       const g = grp(root, 2.97, 1.35, -1.4, -PI / 2), m = M('fuse', { color: 0x8a8d88, rough: 0.45, metal: 0.4 });
       box(g, m, 0.55, 0.7, 0.16, 0, 0, 0.08); sign(g, 0.14, 0.1, 300, (c, w, h) => { c.fillStyle = '#d6b21a'; c.fillRect(0, 0, w, h); txt(c, '⚡', w / 2, h / 2, h * 0.8, '#111'); }, 0, 0.55, 0.162);
       const d = grp(g, -0.27, 0, 0.165, alt ? -1.6 : 0); box(d, m, 0.54, 0.68, 0.015, 0.27, 0.01, 0);
@@ -532,10 +532,10 @@ const stair = {
     // ── 나이트메어: 카메라 바로 옆 오른쪽 벽(금연 안내, 휴지통)
     { id: 'nosmoke', miss: true, nm: true, make: (root) => sign(root, 0.32, 0.42, 300, (c, w, h) => { c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c42a1e'; c.lineWidth = 12; c.beginPath(); c.arc(w / 2, h * 0.38, w * 0.36, 0, 7); c.stroke(); c.beginPath(); c.moveTo(w * 0.24, h * 0.18); c.lineTo(w * 0.76, h * 0.58); c.stroke(); c.fillStyle = '#333'; c.fillRect(w * 0.25, h * 0.35, w * 0.5, h * 0.06); txt(c, '금연', w / 2, h * 0.86, h * 0.13, '#111'); }, 1.595, 1.6, -0.45, -PI / 2) },
     { id: 'can', alt: true, nm: true, tint: 0x2a8a4a, make: (root, R, alt) => (alt ? bin(root, 1.0, -1.25, true) : bin(root, 1.38, -0.55)) },
-    { id: 'number', alt: true, make(root, R, alt) {
+    { id: 'number', size: false, alt: true, make(root, R, alt) {
       return sign(root, 0.9, 0.55, 260, (c, w, h) => { c.clearRect(0, 0, w, h); c.globalAlpha = 0.9; txt(c, alt ? 'B4' : '1F', w / 2, h / 2 + 6, h * 0.95, '#2d3a33', '900'); }, -1.593, 2.35, -3.15, PI / 2, { alpha: true });
     } },
-    { id: 'door', alt: true, make: (root, R, alt) => door(R, root, -1.6, 0, -0.85, PI / 2, { w: 0.9, bar: true, window: true, open: alt ? 0.75 : 0, mat: M('sdoor', { color: 0x5d6b62, rough: 0.5, tex: 'metal', bump: 0.15 }), label: (c, w, h) => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, w, h); txt(c, '1층 복도', w / 2, h / 2 + 2, h * 0.45, '#fff'); } }) },
+    { id: 'door', size: false, alt: true, make: (root, R, alt) => door(R, root, -1.6, 0, -0.85, PI / 2, { w: 0.9, bar: true, window: true, open: alt ? 0.75 : 0, mat: M('sdoor', { color: 0x5d6b62, rough: 0.5, tex: 'metal', bump: 0.15 }), label: (c, w, h) => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, w, h); txt(c, '1층 복도', w / 2, h / 2 + 2, h * 0.45, '#fff'); } }) },
     { id: 'hose', miss: true, make(root) {
       const g = grp(root, -1.6, 0.72, -1.92, PI / 2), red = M('hosebox', { color: 0x9a1c14, rough: 0.4 });
       box(g, red, 0.62, 0.95, 0.16, 0, 0, 0.08); box(g, M('hosewin', { color: 0x1a0b0a, rough: 0.1, metal: 0.4 }), 0.4, 0.42, 0.01, 0, 0.36, 0.16);
@@ -628,7 +628,7 @@ const parking = {
       return g;
     } },
     { id: 'trash', miss: true, nm: true, tint: 0xc02a2a, make(root) { const g = grp(root, -3.15, 0, -2.4), m = M('ptrash', { color: 0x3a6a46, rough: 0.5 }); cyl(g, m, 0.25, 0.22, 0.85, 0, 0, 0, 18); cyl(g, M('ptrash2', { color: 0x2a4a32, rough: 0.5 }), 0.27, 0.27, 0.06, 0, 0.85, 0, 18); return g; } },
-    { id: 'car', miss: true, alt: true, tint: 0x8a1a1a, make: (root, R, alt) => (alt ? sedan(root, -5.95, -12.75, 0, 0xa8aca8, { plate: '34나 7281' }) : sedan(root, 5.95, -10.25, PI, 0xa8aca8, { plate: '34나 7281' })) },
+    { id: 'car', size: false, miss: true, alt: true, tint: 0x8a1a1a, make: (root, R, alt) => (alt ? sedan(root, -5.95, -12.75, 0, 0xa8aca8, { plate: '34나 7281' }) : sedan(root, 5.95, -10.25, PI, 0xa8aca8, { plate: '34나 7281' })) },
     { id: 'cone', miss: true, alt: true, tint: 0x2a6ad0, make: (root, R, alt) => cone(root, 1.7, -7.6, alt) },
     { id: 'cart', alt: true, tint: 0xc0a020, make: (root, R, alt) => (alt ? trolley(root, 0.3, -6.3, 0.75) : trolley(root, 4.3, -8.0, PI + 0.15)) },
   ],
@@ -672,9 +672,9 @@ const security = {
   },
   self: (root) => seated(root, 0, -3.05, PI + 0.1, { turn: true }),
   objects: [
-    { id: 'door', alt: true, tint: 0x8a2a2a, make: (root, R, alt) => door(R, root, 2.3, 0, -1.9, -PI / 2, { window: true, open: alt ? 0.9 : 0 }) },
+    { id: 'door', size: false, alt: true, tint: 0x8a2a2a, make: (root, R, alt) => door(R, root, 2.3, 0, -1.9, -PI / 2, { window: true, open: alt ? 0.9 : 0 }) },
     { id: 'mug', miss: true, tint: 0xb02020, make: (root) => mug(root, 0.72, 0.74, -3.78) },
-    { id: 'you', miss: true, make: (root) => seated(root, 0, -3.05, PI + 0.1) },
+    { id: 'you', size: false, miss: true, make: (root) => seated(root, 0, -3.05, PI + 0.1) },
   ],
   extras: [{ id: 'doll', make: (root) => doll(root, -1.4, 0.74, -3.95, 0.35, 1.0) }],
   figures: [{ from: [2.0, -1.9], to: [0.75, -1.4], tilt: 0.25 }],
@@ -763,7 +763,7 @@ const restroom = {
     R.point(-1.0, 2.2, -5.3, { i: 0.8, dist: 4, color: 0xe8ece0 }); // 칸 안으로 번지는 빛
   },
   objects: [
-    { id: 'stall', alt: true, tint: 0x9a3a2a, make: (root, R, alt) => stallDoor(root, -1.45, alt) },
+    { id: 'stall', size: false, alt: true, tint: 0x9a3a2a, make: (root, R, alt) => stallDoor(root, -1.45, alt) },
     { id: 'bin', alt: true, tint: 0x3a7ad0, make: (root, R, alt) => bin(root, -2.22, -3.72, alt) },
     { id: 'towel', miss: true, tint: 0xd06a8a, make(root) { const g = grp(root, -2.47, 1.25, -3.72, PI / 2); box(g, MAT.wplastic, 0.3, 0.4, 0.12, 0, 0, 0.06, { r: 0.02 }); box(g, MAT.paper, 0.22, 0.03, 0.04, 0, -0.01, 0.1); return g; } },
     { id: 'soap', miss: true, tint: 0x40c070, make(root) { const g = grp(root, -2.47, 1.12, -1.62, PI / 2); box(g, MAT.wplastic, 0.11, 0.18, 0.1, 0, 0, 0.05, { r: 0.02 }); box(g, MAT.steel, 0.03, 0.02, 0.05, 0, -0.01, 0.1); return g; } },
@@ -775,7 +775,7 @@ const restroom = {
       return g;
     } },
     { id: 'chart', miss: true, make: (root) => sign(root, 0.3, 0.42, 300, (c, w, h) => { c.fillStyle = '#e4e0d0'; c.fillRect(0, 0, w, h); txt(c, '청소 점검표', w / 2, 22, 17, '#111'); c.strokeStyle = '#555'; c.lineWidth = 1.5; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(10, 44 + i * 14); c.lineTo(w - 10, 44 + i * 14); c.stroke(); } scribble(c, 14, 52, w * 0.6, 6, '#333', 14); }, 1.2, 1.5, -5.99) },
-    { id: 'door', alt: true, nm: true, make: (root, R, alt) => (alt ? door(R, root, -2.5, 0, -0.15, PI / 2, { open: 0.7, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '화장실', w / 2, h / 2 + 2, h * 0.5, '#2a2a26'); } }) : grp(root)) },
+    { id: 'door', size: false, alt: true, nm: true, make: (root, R, alt) => (alt ? door(R, root, -2.5, 0, -0.15, PI / 2, { open: 0.7, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '화장실', w / 2, h / 2 + 2, h * 0.5, '#2a2a26'); } }) : grp(root)) },
     { id: 'roll', miss: true, nm: true, tint: 0xd04040, make(root) { const g = grp(root, 2.2, 0, -3.0); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0, 0, 0, 14); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0.02, 0.1, 0.01, 14); return g; } },
   ],
   extras: [
@@ -799,6 +799,7 @@ const pantry = {
   id: 'pantry', cam: 'CAM 09', name: '3F 탕비실', lights: [1], fog: 0.035, env: 0.12, exposure: 1.05, nm: true,
   view: { pos: [1.75, 2.36, -0.3], look: [-0.55, 0.8, -4.6], fov: 62 },
   glimpse: [-0.9, -3.7],
+  trails: [{ from: [1.25, -3.9], to: [0.95, -0.9] }, { from: [-1.85, -3.9], to: [-1.3, -0.9] }], // 발자국(탁자 밑을 피해서)
   build(root, R) {
     shell(root, 4.6, 5, 2.6, { floor: M('lino2', { color: 0x7a7468, rough: 0.35, tex: 'lino', bump: 0.25 }), ceil: M('ceilpanel', { color: 0xb3b0a5, rough: 0.9, tex: 'panel', bump: 0.4 }), wall: plaster(0xa8a394, 'p') }, { base: base(), uv: { floor: 1.6, ceil: 1.2, wall: 2 } });
     const cab = M('kcab', { color: 0xc9c3b2, rough: 0.5 }), line = M('kline', { color: 0x4a4740, rough: 0.6 });
@@ -826,7 +827,7 @@ const pantry = {
     sign(root, 0.36, 0.5, 300, (c, w, h) => { c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a2a22'; c.fillRect(0, 0, w, 40); txt(c, '11월', w / 2, 21, 22, '#fff'); c.strokeStyle = '#999'; for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) c.strokeRect(6 + j * ((w - 12) / 7), 50 + i * 16, (w - 12) / 7, 16); c.fillStyle = '#b02020'; c.beginPath(); c.arc(6 + 2.5 * ((w - 12) / 7), 50 + 2.5 * 16, 7, 0, 7); c.fill(); }, 2.295, 1.55, -1.15, -PI / 2);
   },
   objects: [
-    { id: 'fridge', alt: true, tint: 0x5a7ad0, make(root, R, alt) {
+    { id: 'fridge', size: false, alt: true, tint: 0x5a7ad0, make(root, R, alt) {
       const g = grp(root, 1.62, 0, -4.6), w = M('fridge', { color: 0xd9d8d0, rough: 0.35 });
       slab(g, w, -0.36, 0, -0.38, 0.36, 1.8, 0.3);
       const d = grp(g, 0.36, 0, 0.3, alt ? 1.2 : 0); slab(d, w, -0.72, 0.02, 0, 0, 1.78, 0.05); box(d, MAT.steel, 0.02, 0.4, 0.03, -0.66, 1.0, 0.05);
@@ -909,7 +910,7 @@ const machine = {
     sign(root, 0.08, 0.08, 200, (c, w, h) => { c.fillStyle = '#ff2a1a'; c.fillRect(0, 0, w, h); }, 3.49, 2.5, -0.6, -PI / 2, { glow: 1.5 });
   },
   objects: [
-    { id: 'panel', alt: true, tint: 0x3a6ad0, make(root, R, alt) {
+    { id: 'panel', size: false, alt: true, tint: 0x3a6ad0, make(root, R, alt) {
       const g = grp(root, 3.3, 0, -3.4, -PI / 2), gm = M('elec', { color: 0x8a8d88, rough: 0.45, metal: 0.4, tex: 'metal', bump: 0.15 });
       for (const k of [-0.85, 0, 0.85]) box(g, gm, 0.82, 2.0, 0.4, k, 0, 0, {});
       sign(g, 0.22, 0.16, 300, (c, w, h) => { c.fillStyle = '#d6b21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w - 12, h - 10); c.lineTo(12, h - 10); c.fill(); txt(c, '⚡', w / 2, h * 0.6, 26, '#d6b21a'); }, 0, 1.6, 0.205);

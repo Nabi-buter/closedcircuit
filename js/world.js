@@ -65,6 +65,14 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
   }
   // 색 변화(나이트메어): 물체의 재질을 같은 밝기의 다른 색으로 바꿔 찍는다
   for (const o of room.objects) if (o.tint) { const [a, alt] = b.objs.get(o.id); const on = !!(an && an.kind === 'color' && an.target === o.id); tint(a, on ? o.tint : 0); if (alt) tint(alt, on ? o.tint : 0); }
+  // 크기 변화(나이트메어): 물체의 바닥 가운데를 중심으로 키우거나 줄인다
+  for (const [id, [a, alt]] of b.objs) {
+    const k = an && an.kind === 'size' && an.target === id ? an.k : 1;
+    for (const g of [a, alt]) if (g) resize(g, k);
+  }
+  // 흔적(나이트메어): 그것이 지나간 길을 따라 난 발자국
+  b.traces ||= (room.trails || room.figures).map((f) => footprints(b, room, f));
+  b.traces.forEach((g, i) => (g.visible = !!(an && an.kind === 'trace' && an.target === i)));
   for (const [id, g] of b.extras) g.visible = !!(an && an.kind === 'extra' && an.target === id);
   b.figs.flat().forEach((g) => (g.visible = false));
   b.scareLight.intensity = 0; b.plate.visible = false;
@@ -112,6 +120,33 @@ export function inView(room, an) {
   b.cam.quaternion.copy(b.q0); if (p[0] || p[1]) { b.cam.rotateOnWorldAxis(new T.Vector3(0, 1, 0), p[0]); b.cam.rotateX(p[1]); }
   b.cam.updateMatrixWorld(); const v = new T.Vector3(x, y, z).project(b.cam);
   return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 1.05;
+}
+function resize(g, k) {
+  const u = g.userData;
+  if (!u.s0) { if (k === 1) return; u.s0 = g.scale.clone(); u.p0 = g.position.clone(); const bb = new T.Box3().setFromObject(g); if (bb.isEmpty()) return; u.piv = new T.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2); if (g.parent) g.parent.worldToLocal(u.piv); }
+  g.scale.copy(u.s0).multiplyScalar(k);
+  g.position.copy(u.piv).addScaledVector(u.p0.clone().sub(u.piv), k);
+}
+let printT = null;
+function printTex() { // 맨발 자국 하나(검붉게 젖은)
+  return (printT ||= (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(26,3,2,1)'; x.beginPath(); x.ellipse(32, 78, 15, 30, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(30, 116, 12, 11, 0, 0, 7); x.fill();
+    [[16, 40, 6], [26, 34, 6], [36, 33, 5.5], [45, 37, 5], [52, 44, 4.5]].forEach(([px, py, r]) => { x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); });
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(40, 86, 5, 14, 0, 0, 7); x.fill();
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })());
+}
+function footprints(b, room, f) {
+  const g = new T.Group(); b.scene.add(g); g.visible = false;
+  const m = new T.MeshStandardMaterial({ map: printTex(), transparent: true, roughness: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+  const [x0, z0] = f.from, [x1, z1] = f.to, L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(4, Math.floor((L - 0.6) / 0.5)), ang = Math.atan2(x1 - x0, z1 - z0);
+  const sx = Math.cos(ang), sz = -Math.sin(ang); // 진행 방향의 옆
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n * (L - 0.6) / L, side = i % 2 ? 1 : -1;
+    const x = x0 + (x1 - x0) * t + sx * side * 0.13, z = z0 + (z1 - z0) * t + sz * side * 0.13, y = (room.ground ? room.ground(x, z) : 0) + 0.006;
+    const p = new T.Mesh(new T.PlaneGeometry(0.17, 0.34), m); p.rotation.set(-Math.PI / 2, 0, ang + Math.PI + (Math.random() - 0.5) * 0.25); p.position.set(x, y, z);
+    p.material = m; g.add(p);
+  }
+  return g;
 }
 const _h = {}, _t = {};
 function tint(g, col) {

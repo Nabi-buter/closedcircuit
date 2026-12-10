@@ -78,7 +78,7 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 .refs .ref span { display: block; margin-top: 5px; letter-spacing: .04em; }
 .refs .ref span b { color: #c9cbbf; font-weight: 600; margin-right: 6px; }
 .refs-head { font: 11px var(--sys); color: #6c7068; letter-spacing: .12em; margin: 0 0 -4px; }
-#ref-big { position: absolute; inset: 0; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; z-index: 5; cursor: zoom-out; padding: 16px; }
+#ref-big { position: absolute; inset: 0; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center; z-index: 5; padding: 16px; }
 #ref-big[hidden] { display: none; }
 #ref-big figure { margin: 0; width: min(960px, 100%); }
 #ref-big canvas { width: 100%; height: auto; display: block; border: 1px solid #3a3e38; }
@@ -244,3 +244,20 @@ body.nightmare #feed:active { cursor: grabbing; }
   #s-brief.nm .refs { width: min(620px, 100%); }
   .cams.many { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+
+/* ───────── 카메라 점검 */
+.go-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.go-row button { margin-top: 0 !important; }
+.chk { width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.chk-head { display: flex; align-items: center; gap: 14px; color: #c9cbbf; font: 13px var(--sys); }
+.chk-head b { font-size: 16px; color: #e6ebe0; letter-spacing: .06em; }
+.chk-head span { flex: 1; color: var(--dim); }
+.chk-head .ghost { color: #c9cbbf; border-color: #4a4e48; }
+#chk-view { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 1px solid #3a3e38; background: #000; min-height: 0; max-height: calc(100vh - 210px); object-fit: contain; }
+body.nightmare #chk-view { cursor: grab; touch-action: none; }
+.chk-cams { display: flex; flex-wrap: wrap; gap: 6px; }
+.chk-cams button { padding: 7px 10px; font: 12px var(--sys); background: #101310; border: 1px solid var(--line); color: #c9cbbf; }
+.chk-cams button kbd { margin-right: 6px; }
+.chk-cams button[aria-pressed="true"] { border-color: var(--phos); color: #e6ebe0; box-shadow: 0 0 0 1px var(--phos); }
+.chk-help { margin: 0; font: 12px var(--sys); color: #6c7068; }
+@media (max-width: 760px) { .chk-head span { display: none; } .chk-cams button { padding: 6px 7px; font-size: 11px; } }

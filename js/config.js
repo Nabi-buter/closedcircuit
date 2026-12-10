@@ -9,6 +9,8 @@ export const CATEGORIES = [
   { id: 'light',   label: '조명 이상', desc: '조명이 꺼지거나 깜박임' },
   { id: 'camera',  label: '영상 장애', desc: '반전·왜곡·시간 오류' },
   { id: 'color',   label: '색 변화', desc: '물체의 색이 달라짐', nm: true }, // 나이트메어 전용
+  { id: 'size',    label: '크기 변화', desc: '물체가 커지거나 작아짐', nm: true },
+  { id: 'trace',   label: '흔적', desc: '바닥에 발자국·핏자국이 생김', nm: true },
 ];
 
 const H = (h, m = 0) => h + m / 60;
@@ -135,7 +137,7 @@ export const NIGHTS = [
     n: 4, nightmare: true, name: '나이트메어', date: '11/17', duration: 420, grace: 10, spawn: [10, 16],
     maxActive: 7, figureLimit: 56, watchVanish: [1.5, 2.5], scareHit: 34,
     integrity: { drain: 0.08, per: 0.27, restore: 9, wrong: 0.06 },
-    kinds: { missing: 3, moved: 3, extra: 2, color: 3, figure: 3, light: 1, camera: 2 },
+    kinds: { missing: 3, moved: 3, extra: 2, color: 3, size: 2, trace: 2, figure: 3, light: 1, camera: 2 },
     cams: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
     brief: {
       title: '야간 감시 업무 안내 — 철거 하루 전',
@@ -143,7 +145,7 @@ export const NIGHTS = [
         'B동 철거가 하루 미뤄졌습니다. 오늘 밤도 근무를 부탁드립니다.',
         '카메라 세 대(화장실·탕비실·기계실)가 추가로 연결되었습니다. CAM 07도 처음부터 켜져 있습니다.',
         '모든 카메라는 이제 방향을 돌릴 수 있습니다. 화면에 보이는 곳이 전부가 아닙니다.',
-        '물건의 색이 바뀌는 일이 있습니다. 색이 달라 보이면 보고하십시오.',
+        '물건의 색이나 크기가 바뀌는 일이 있습니다. 바닥에 없던 발자국이 생기기도 합니다. 모두 보고하십시오.',
         '그것은 화면 밖에서도 다가옵니다. 카메라를 돌려 외면하는 것도 보지 않는 것입니다.',
         '어젯밤 근무자는 아직 연락이 되지 않습니다.',
       ],

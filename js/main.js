@@ -33,8 +33,9 @@ const held = new Set(); // 누르고 있는 방향 키
 const PANK = { KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
 let panSnd = 0;
 // 지금 보는 카메라를 돌린다(라디안). 0.01 단위로 끊어 같은 방향은 같은 그림을 다시 쓴다
-function turn(dy, dp) {
-  const id = ROOMS[sess.room].id, p = pans.get(id) || [0, 0];
+function turn(dy, dp) { return turnRoom(ROOMS[sess.room].id, dy, dp); }
+function turnRoom(id, dy, dp) {
+  const p = pans.get(id) || [0, 0];
   const y = Math.max(-PAN.yaw, Math.min(PAN.yaw, p[0] + dy)), q = Math.max(-PAN.down, Math.min(PAN.up, p[1] + dp));
   const ny = y, nq = q;
   if (ny !== p[0] || nq !== p[1]) { pans.set(id, [ny, nq]); panSnd = 0.12; return true; }
@@ -130,9 +131,8 @@ function startNight(n) {
   $('#brief-title').textContent = cfg.brief.title;
   reveal($('#brief-text'), cfg.brief.lines);
   mode = 'brief'; show('s-brief'); $('#ref-big').hidden = true;
-  document.querySelectorAll('.refs .ref').forEach((b) => b.classList.remove('on'));
   viewMode.nm = !!cfg.nightmare; pans.clear(); document.body.classList.toggle('nightmare', viewMode.nm);
-  buildRefs(cfg);
+  const ck = $('#btn-check'); ck.disabled = true; chk = null;
   const list = roomsFor(cfg), go = $('#btn-go'), first = list.some((r) => !loaded.has(r.id)), t0 = performance.now();
   go.disabled = true; go.textContent = '카메라 연결 중…';
   if (!first) { $('#boot-line').textContent = '카메라 연결 확인'; $('#boot-sub').textContent = '이상 없음… 아마도.'; }
@@ -143,12 +143,12 @@ function startNight(n) {
       if (mode !== 'brief') return;
       $('#boot-line').textContent = '모든 카메라 연결 완료';
       if (!first) $('#boot-sub').textContent = '';
-      go.disabled = false; go.textContent = '근무 시작'; go.focus();
-      drawRefs();
+      go.disabled = false; go.textContent = '근무 시작'; go.focus(); ck.disabled = false;
     }, wait);
   });
 }
 function briefFrame(dt) {
+  if (chk && !$('#ref-big').hidden) return checkFrame(dt);
   if (!bootRooms.length) return;
   bootGlitch = Math.max(0, bootGlitch - dt);
   bootT -= dt;
@@ -160,56 +160,54 @@ function briefFrame(dt) {
 }
 $('#btn-go').addEventListener('click', begin);
 
-// 근무 시작 전 참고용: 각 카메라(감시실 제외)의 정상 화면
-let refsDone = false, refsNm = null, big = null;
-function buildRefs(cfg) {
-  const nm = !!(cfg && cfg.nightmare);
-  if (refsNm === nm) return; refsNm = nm; refsDone = false;
-  const L = $('#refs-l'), Rr = $('#refs-r');
-  L.innerHTML = '<p class="refs-head">정상 화면 기록</p>'; Rr.innerHTML = `<p class="refs-head">${nm ? '눌러서 좌우로 돌려 보기' : '&nbsp;'}</p>`;
-  const list = nm ? [0, 1, 2, 3, 4, 5, 7, 8, 9] : [0, 1, 2, 3, 4, 5], half = nm ? 5 : 3;
-  document.querySelector('#s-brief').classList.toggle('nm', nm);
-  list.forEach((ri, k) => {
-    const r = ROOMS[ri], b = document.createElement('button');
-    b.type = 'button'; b.className = 'ref'; b.dataset.ri = ri;
-    b.innerHTML = `<canvas width="320" height="180" aria-hidden="true"></canvas><span><b>${r.cam}</b>${r.name}</span>`;
-    b.setAttribute('aria-label', `${r.cam} ${r.name} 정상 화면 크게 보기`);
-    (k < half ? L : Rr).appendChild(b);
-  });
+// 근무 시작 전 카메라 점검: 이상 현상이 없는 평소 화면을 카메라별로 살펴본다(감시실 제외).
+// 나이트메어에서는 여기서도 카메라를 돌려 볼 수 있다
+let chk = null; // { list, i }
+function openCheck() {
+  if ($('#btn-go').disabled || mode !== 'brief') return;
+  const cfg = NIGHTS[nightN - 1];
+  chk = { list: cfg.cams.filter((ri) => ROOMS[ri].id !== 'security'), i: chk?.i ?? 0 };
+  chk.i = Math.min(chk.i, chk.list.length - 1);
+  $('#chk-cams').innerHTML = chk.list.map((ri, k) => `<button data-k="${k}"><kbd>${k + 1 === 10 ? 0 : k + 1}</kbd>${ROOMS[ri].cam} ${ROOMS[ri].name}</button>`).join('');
+  $('#chk-help').textContent = cfg.nightmare ? '← → 또는 숫자키: 카메라 바꾸기 · W A S D 또는 화면 끌기: 방향 돌리기 · Esc: 닫기' : '← → 또는 숫자키: 카메라 바꾸기 · Esc: 닫기';
+  $('#ref-big').hidden = false; snd.switchCam(); chkSel(chk.i);
 }
-function drawRefs() {
-  if (!refsDone) {
-    refsDone = true;
-    document.querySelectorAll('.refs .ref').forEach((b) => { b.querySelector('canvas').getContext('2d').drawImage(feed.bake(ROOMS[+b.dataset.ri], null, false), 0, 0, 320, 180); });
-  }
-  document.querySelectorAll('.refs .ref').forEach((b, i) => setTimeout(() => b.classList.add('on'), 120 * i));
+function chkSel(i) {
+  if (!chk) return;
+  chk.i = (i + chk.list.length) % chk.list.length; chk.g = 0.8;
+  [...$('#chk-cams').children].forEach((b, k) => b.setAttribute('aria-pressed', k === chk.i));
 }
-buildRefs(NIGHTS[0]);
-// 크게 보기. 나이트메어에서는 왼쪽/가운데/오른쪽 방향을 돌려 볼 수 있다(A·D, ←·→, 화면 양옆 누르기)
-const DIRS = [[PAN.yaw, '왼쪽'], [0, '정면'], [-PAN.yaw, '오른쪽']];
-function drawBig() {
-  const el = $('#ref-big'), r = ROOMS[big.ri], nm = viewMode.nm, [yw, nameD] = DIRS[big.d];
-  const keep = pans.get(r.id); pans.set(r.id, [nm ? yw : 0, 0]);
-  el.querySelector('canvas').getContext('2d').drawImage(feed.bake(r, null, false), 0, 0, 640, 360);
-  if (keep) pans.set(r.id, keep); else pans.delete(r.id);
-  el.querySelector('figcaption').textContent = nm ? `${r.cam} ${r.name} · 정상 상태 · ${nameD}  (◀ A · D ▶)` : `${r.cam} ${r.name} · 정상 상태`;
+function closeCheck() { $('#ref-big').hidden = true; held.clear(); snd.servo && snd.servo(false); $('#btn-go').focus(); }
+const chkCtx = $('#chk-view').getContext('2d');
+function checkFrame(dt) {
+  const ri = chk.list[chk.i], room = ROOMS[ri];
+  let moved = false;
+  if (viewMode.nm && held.size) { let a = 0, b = 0; for (const k of held) if (PANK[k]) { a += PANK[k][0]; b += PANK[k][1]; } if (a || b) moved = turnRoom(room.id, a * 0.85 * dt, b * 0.55 * dt); }
+  panSnd = Math.max(0, panSnd - dt); snd.servo && snd.servo(panSnd > 0);
+  chk.g = Math.max(0, chk.g - dt * 2.5);
+  if (!frameDue(dt, moved || chk.g > 0.6)) return;
+  const osd = { date: `20XX/${NIGHTS[nightN - 1].date}`, time: '23:58:' + String(Math.floor(clock) % 60).padStart(2, '0'), tag: '점검 · 정상 상태' };
+  if (viewMode.nm) { const p = pans.get(room.id) || [0, 0]; osd.pan = [p[0], p[1], PAN.yaw]; }
+  feed.present(chkCtx, room, null, clock, osd, { glitch: chk.g });
 }
-function turnBig(k) { if (!big || !viewMode.nm) return; const d = Math.max(0, Math.min(2, big.d + k)); if (d !== big.d) { big.d = d; snd.switchCam(); drawBig(); } }
-document.querySelector('#s-brief').addEventListener('click', (e) => {
-  const el = $('#ref-big'), b = e.target.closest('.ref');
-  if (b) { big = { ri: +b.dataset.ri, d: 1 }; drawBig(); el.hidden = false; return; }
-  if (e.target.closest('#ref-big')) {
-    const cv = el.querySelector('canvas'), rc = cv.getBoundingClientRect(), fx = (e.clientX - rc.left) / rc.width;
-    if (viewMode.nm && e.target === cv && fx < 0.25) return turnBig(-1);
-    if (viewMode.nm && e.target === cv && fx > 0.75) return turnBig(1);
-    el.hidden = true;
-  }
-});
+$('#btn-check').addEventListener('click', () => { snd.click(); openCheck(); });
+$('#chk-close').addEventListener('click', closeCheck);
+$('#chk-cams').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) { snd.switchCam(); chkSel(+b.dataset.k); } });
+{ // 점검 화면도 끌어서 돌린다(나이트메어)
+  const cv = $('#chk-view'); let d = null;
+  cv.addEventListener('pointerdown', (e) => { if (viewMode.nm && chk) { d = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); } });
+  cv.addEventListener('pointermove', (e) => { if (!d || !chk) return; const r = cv.getBoundingClientRect(); turnRoom(ROOMS[chk.list[chk.i]].id, (e.clientX - d.x) / r.width * 1.6, -(e.clientY - d.y) / r.height * 0.9); d = { x: e.clientX, y: e.clientY }; });
+  for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { d = null; });
+}
 window.addEventListener('keydown', (e) => {
   if ($('#ref-big').hidden) return;
-  if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { $('#ref-big').hidden = true; e.preventDefault(); e.stopImmediatePropagation(); }
-  else if (e.code === 'KeyA' || e.code === 'ArrowLeft') { turnBig(-1); e.preventDefault(); e.stopImmediatePropagation(); }
-  else if (e.code === 'KeyD' || e.code === 'ArrowRight') { turnBig(1); e.preventDefault(); e.stopImmediatePropagation(); }
+  const c = e.code, digit = /^(?:Digit|Numpad)([0-9])$/.exec(c)?.[1];
+  if (c === 'Escape') closeCheck();
+  else if (c === 'ArrowLeft' || c === 'ArrowRight') { snd.switchCam(); chkSel(chk.i + (c === 'ArrowRight' ? 1 : -1)); }
+  else if (digit) { const k = digit === '0' ? 9 : +digit - 1; if (k < chk.list.length) { snd.switchCam(); chkSel(k); } }
+  else if (PANK[c] && viewMode.nm) held.add(c);
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 
 // ───────── 근무
