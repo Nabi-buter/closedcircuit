@@ -200,7 +200,9 @@ function openCheck() {
 function chkSel(i) {
   if (!chk) return;
   chk.i = (i + chk.list.length) % chk.list.length; chk.g = 0.8;
-  [...$('#chk-cams').children].forEach((b, k) => b.setAttribute('aria-pressed', k === chk.i));
+  const bs = [...$('#chk-cams').children];
+  bs.forEach((b, k) => b.setAttribute('aria-pressed', k === chk.i));
+  if (bs.includes(document.activeElement)) bs[chk.i].focus({ preventScroll: true }); // 눌렀던 버튼의 포커스 테두리가 남지 않게
 }
 function closeCheck() { $('#ref-big').hidden = true; held.clear(); snd.servo && snd.servo(false); $('#btn-go').focus(); }
 const chkCtx = $('#chk-view').getContext('2d');
@@ -366,12 +368,13 @@ function resolveScan() {
 }
 
 // ───────── 일시 정지
+let pauseFrom = 'play'; // 보고서를 쓰다가 멈추면(창 전환 등) 재개할 때 보고서로 돌아간다
 function pause(on) {
-  if (on && mode === 'play') { // 연출 중에 멈춰도 화면 흔들림·번쩍임이 멈춘 채 남지 않게(재개하면 다음 프레임에 다시 정해진다)
+  if (on && (mode === 'play' || mode === 'report')) { pauseFrom = mode; // 연출 중에 멈춰도 화면 흔들림·번쩍임이 멈춘 채 남지 않게(재개하면 다음 프레임에 다시 정해진다)
     mode = 'pause'; $('#m-pause').hidden = false; snd.click();
     $('#s-game').classList.remove('shake'); $('#scare-flash').classList.remove('on');
   }
-  else if (!on && mode === 'pause') { mode = 'play'; $('#m-pause').hidden = true; }
+  else if (!on && mode === 'pause') { mode = pauseFrom === 'report' && !$('#m-report').hidden ? 'report' : 'play'; $('#m-pause').hidden = true; }
 }
 $('#btn-resume').addEventListener('click', () => pause(false));
 $('#btn-quit').addEventListener('click', () => { $('#m-pause').hidden = true; toTitle(); });
