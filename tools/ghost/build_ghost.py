@@ -270,7 +270,7 @@ def streaks(pos, nrm, starts, seed, length=(0.04, 0.12), width=0.0026, front_onl
     return A
 
 # ───────── 피부
-RES = 2048
+RES = 4096
 pos, nrm, msk = raster(body, RES)
 src = load_tex('skin_young_asian_female.jpg', RES)[..., :3]
 lum = src @ np.array([0.3, 0.59, 0.11], np.float32)
@@ -287,13 +287,13 @@ zone += ((P_[..., 2] > NECK.head_local.z - 0.02) & (P_[..., 2] < EZ - 0.06))
 zone += ((P_[..., 2] > NECK.head_local.z - 0.16) & (P_[..., 2] < NECK.head_local.z) & (np.abs(P_[..., 0]) < 0.17)) * 0.5
 for s in 'LR': zone += (np.linalg.norm(P_ - np.array(EYE[s]), axis=-1) < 0.035)
 zone += ((np.abs(P_[..., 0]) > 0.17) & (P_[..., 2] > 0.75) & (P_[..., 2] < 1.32)) * 0.35
-col = mixc(col, (0.24, 0.26, 0.3), np.clip(veinm * np.clip(zone, 0, 1), 0, 1) * 0.22)
+col = mixc(col, (0.24, 0.26, 0.3), np.clip(veinm * np.clip(zone, 0, 1), 0, 1) * 0.13)
 # 눈두덩: 퀭하게 꺼진 검보랏빛
 for s in 'LR':
     de = np.linalg.norm((P_ - np.array(EYE[s])) * [1, 1, 1.25], axis=-1)
     col = mixc(col, (0.1, 0.05, 0.07), sstep(0.03, 0.012, de) * 0.85)
     col = mixc(col, (0.02, 0.005, 0.005), sstep(0.016, 0.009, de))
-    col = mixc(col, (0.16, 0.1, 0.13), sstep(0.055, 0.022, de) * 0.45 * (P_[..., 2] < EYE[s].z + 0.01))   # 볼까지 내려앉은 검은 그늘
+    col = mixc(col, (0.16, 0.1, 0.13), sstep(0.055, 0.022, de) * 0.45 * sstep(EYE[s].z + 0.014, EYE[s].z - 0.004, P_[..., 2]))   # 볼까지 내려앉은 검은 그늘
     col = mixc(col, (0.2, 0.03, 0.04), sstep(0.0028, 0.001, np.abs(de - 0.0158)) * (P_[..., 2] < EYE[s].z) * 0.55)   # 짓무른 아래 눈꺼풀
 # 주름: 이마 가로 주름, 눈가 잔주름, 콧방울에서 입가로 깊은 팔자 주름(살이 빠져 처진 얼굴)
 th_, zz_ = head_param(P_); fr = np.abs(th_) < 0.9
@@ -429,8 +429,8 @@ hb_tree = BVHTree.FromPolygons([v.co for v in hair.data.vertices], [p.vertices[:
 cand = np.nonzero((headm > 0).ravel() & (P_[..., 2].ravel() > EZ + 0.03))[0]
 pf = P_.reshape(-1, 3); scalp = np.zeros(len(pf), np.float32)
 for i_ in cand:
-    h_ = hb_tree.find_nearest(Vector(pf[i_].tolist()), 0.03)
-    if h_[0] is not None: scalp[i_] = 1 - min(1, max(0, (h_[3] - 0.006) / 0.012))
+    h_ = hb_tree.find_nearest(Vector(pf[i_].tolist()), 0.05)
+    if h_[0] is not None: scalp[i_] = 1 - min(1, max(0, (h_[3] - 0.014) / 0.02))
 scalp = ndimage.gaussian_filter(scalp.reshape(P_.shape[:2]), 2)
 col = mixc(col, (0.03, 0.028, 0.026), np.clip(scalp * 1.3, 0, 1) * (0.85 + 0.15 * fbm(pos, 200, 2, 61)))
 set_tex(M_SKIN, save_img('skin', col, 'JPEG', 86))
@@ -466,7 +466,9 @@ set_tex(M_DRESS, save_img('dress', col, 'JPEG', 84))
 # ───────── 머리카락(젖어 엉긴 새까만 머리: 원래 그림의 결과 알파를 살린다), 눈썹·속눈썹, 이
 ht = load_tex('hair_long01.png', 1024)
 hl = ht[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
-set_tex(M_HAIR, save_img('hair', np.concatenate([np.stack([hl * 0.16 + 0.012, hl * 0.145 + 0.011, hl * 0.135 + 0.01], -1), ht[..., 3:4]], -1), 'PNG'), alpha=True)
+vrow = (np.arange(ht.shape[0], dtype=np.float32) / ht.shape[0])[:, None, None]   # 0행 = 그림 아래, 위쪽(v≈1)이 뿌리
+ha = ht[..., 3:4] * sstep(1.0, 0.94, vrow)   # 가르마의 카드 뿌리가 톱니처럼 삐죽 보이지 않게 서서히 나타난다
+set_tex(M_HAIR, save_img('hair', np.concatenate([np.stack([hl * 0.16 + 0.012, hl * 0.145 + 0.011, hl * 0.135 + 0.01], -1), ha], -1), 'PNG'), alpha=True)
 # 가닥 다발용 그림: 투명한 틈 사이로 가늘고 구불구불한 젖은 머리 올들(뿌리는 빽빽, 끝은 가늘어지며 흩어진다)
 def strand_tex(Wd=256, Hd=1024, n=46, seed=9):
     r = np.random.default_rng(seed); img = np.zeros((Hd, Wd, 4), np.float32)
@@ -478,12 +480,13 @@ def strand_tex(Wd=256, Hd=1024, n=46, seed=9):
         a = np.clip(1 - np.abs(xx - cx) / np.maximum(w, 1e-3), 0, 1) ** 0.6
         v = r.uniform(0.03, 0.12) * (0.7 + 0.6 * np.sin(yy / Hd * 40 + ph) ** 2)
         img[..., 3] = np.maximum(img[..., 3], a); img[..., :3] = np.where(a[..., None] > 0.3, v[..., None] if np.ndim(v) else v, img[..., :3])
-    img[: int(Hd * 0.04), :, 3] = np.maximum(img[: int(Hd * 0.04), :, 3], 0.9)   # 뿌리 쪽은 빽빽하게
-    img[: int(Hd * 0.04), :, :3] = np.minimum(img[: int(Hd * 0.04), :, :3] + 0.03, 0.1)
+    img[..., 3] *= sstep(0.0, 0.07, yy / Hd)   # 뿌리 쪽은 서서히 나타난다(카드 끝이 각지게 보이지 않게)
     return img[::-1]   # 0행 = 그림 아래(끝), 위가 뿌리
 M_STRAND = mat('hairstrand', rough=0.42); set_tex(M_STRAND, save_img('hairstrand', strand_tex(), 'PNG'), alpha=True)
 for m_, f_ in ((M_LASH, 'eyelashes_eyelashes01.png'), (M_BROW, 'eyebrows_eyebrow001.png')):
-    t_ = load_tex(f_, 256); t_[..., :3] = 0.02; set_tex(m_, save_img(m_.name, t_, 'PNG'), alpha=True)
+    t_ = load_tex(f_, 512); t_[..., :3] = 0.035
+    if m_ is M_BROW: t_[..., 3] *= 0.8
+    set_tex(m_, save_img(m_.name, t_, 'PNG'), alpha=True)
 tt = load_tex('teeth_teeth_base.png', 512)[..., :3]
 tt = mixc(tt * np.array([0.78, 0.7, 0.55], np.float32), (0.2, 0.02, 0.02), sstep(0.5, 0.2, tt[..., 1]) * 0.8)   # 누런 이, 피 묻은 잇몸
 set_tex(M_TEETH, save_img('teeth', tt, 'JPEG', 85))
@@ -547,8 +550,9 @@ for i in order:
     if parent[i] >= 0: arc[i] = arc[parent[i]] + np.linalg.norm(HR0[i] - HR0[parent[i]])
 rest_tree = bvh_of([body])   # 쉬는 자세에서 두피(몸)까지 거리: 겹마다 간격을 지킨다
 gap0 = np.array([max(0.003, min(0.02, (Vector(p) - rest_tree.find_nearest(Vector(p))[0]).length)) for p in HR0])
-print('hair roots', int((parent < 0).sum()), 'max arc', round(float(arc.max()), 3))
+print('hair roots', int((parent < 0).sum()), 'max arc', round(float(arc.max()), 3), 'root v', np.percentile(vuv[parent < 0, 1], [0, 10, 50, 90, 100]).round(3), 'all v', np.percentile(vuv[:, 1], [0, 50, 100]).round(3))
 
+nchild = np.zeros(len(HR0)); np.add.at(nchild, parent[parent >= 0], 1)
 def drape(style):
     set_pose(style); BM = bone_mats(); Mh = BM['head']; R = Mh.to_3x3()
     tree = bvh_of([body, dress]); P = np.zeros_like(HR0)
@@ -567,6 +571,19 @@ def drape(style):
             m = gap0[i] * (0.8 if style == 'near' else 0.6) + 0.002; off = (q - hit).dot(hn)
             if off < m: q = q + hn * (m - off); q = pp + (q - pp).normalized() * L
         P[i] = q
+    for i in np.nonzero(arc < 0.035)[0]:   # 뿌리 쪽은 두피에 눕힌다(가르마에서 판 끝이 톱니처럼 서 있지 않게)
+        hit, hn, _, _ = tree.find_nearest(Vector(P[i]))
+        if hit is not None: P[i] = np.array(hit + hn * (0.0012 + arc[i] * 0.12))
+    for _ in range(4):   # 가닥을 따라 부드럽게(부딪혀 밀린 점들이 계단처럼 꺾이지 않게), 뿌리는 그대로
+        Q = P.copy(); kids = np.nonzero(parent >= 0)[0]; csum = np.zeros_like(P); np.add.at(csum, parent[kids], P[kids])
+        m_ = (parent >= 0) & (nchild > 0)
+        Q[m_] = P[m_] * 0.5 + 0.25 * (P[parent[m_]] + csum[m_] / nchild[m_, None])
+        P = Q
+        for i in np.nonzero(m_)[0]:
+            hit, hn, _, _ = tree.find_nearest(Vector(P[i]))
+            if hit is not None:
+                off = (Vector(P[i]) - hit).dot(hn); mm = gap0[i] * 0.5 + 0.0015
+                if off < mm: P[i] = np.array(Vector(P[i]) + hn * (mm - off))
     return P, BM
 
 # 가닥 줄(뿌리 → 끝): 끝점에서 부모를 따라 올라간다
@@ -598,8 +615,8 @@ def clumps(P, style, n=1300, seed=3):
             if arc[vi] > 0.1: o[2] = 0          # 늘어진 아래쪽은 몸 바깥(수평) 방향
             o /= max(np.linalg.norm(o), 1e-6)
             sd = np.cross(tan, o); sd /= max(np.linalg.norm(sd), 1e-6)
-            c = pk + o * lift * (0.5 + t) + sd * (lat * t + wan_a * t * math.sin(arc[vi] * wan_f + ph))
-            w = w0 * (1 - 0.6 * t) * (0.4 if k == len(ch) - 1 else 1)
+            c = pk + o * lift * min(1.0, t * 5) * (0.5 + t) + sd * (lat * t + wan_a * t * math.sin(arc[vi] * wan_f + ph))
+            w = w0 * (1 - 0.6 * t) * (0.4 if k == len(ch) - 1 else 1) * (0.3 + 0.7 * sstep(0.0, 0.1, t))
             V += [c - sd * w / 2, c + sd * w / 2]; A += [arc[vi], arc[vi]]
             v_ = 1 - t * 0.985
             if k:

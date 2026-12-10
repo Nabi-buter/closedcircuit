@@ -6,6 +6,7 @@ import { Sound } from './audio.js';
 import { Session } from './game.js';
 import { load, save } from './save.js';
 import { faceImage } from './kit.js';
+import { ghostPortrait } from './world.js';
 import { loadGhost, ghostReady } from './ghost.js';
 loadGhost(); // 그것의 3D 모델(제목 화면 뒤 영상에도 나온다)
 
@@ -485,7 +486,7 @@ function ghostFrame(dt, ri, an) {
 let reflC = null;
 function reflectImage() {
   if (reflC) return reflC;
-  const img = faceImage(), c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
+  const img = ghostPortrait() || faceImage(), c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
   x.filter = 'blur(6px) grayscale(1) contrast(1.5) brightness(1.2)'; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); x.filter = 'none';
   return (reflC = c);
 }

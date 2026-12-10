@@ -15,7 +15,7 @@ function materials(src) {
   const dress = get('dress').clone(); dress.side = T.DoubleSide; dress.roughness = 0.9; dress.emissive = new T.Color(0xffffff); dress.emissiveMap = dress.map; dress.emissiveIntensity = 0.03;
   mats = {
     skinFar: skin(0.05), skinNear: skin(0.13), dress,
-    hair: cut('hair', 0.5, 0.03), hairstrand: cut('hairstrand', 0.42, 0.04), lash: cut('lash', 0.8), brow: cut('brow', 0.8),
+    hair: cut('hair', 0.68, 0.02), hairstrand: cut('hairstrand', 0.6, 0.03), lash: cut('lash', 0.8), brow: cut('brow', 0.8),
     eye: M('g4eye', { color: 0x010000, rough: 0.1, metal: 0.05 }), // 젖은 새까만 눈알(빛은 작게 한 점)
     teeth: get('teeth'), mouth: M('g4mouth', { color: 0x140404, rough: 0.5 }),
     blood: M('g4blood', { color: 0x1a0504, rough: 0.2 }),
@@ -100,3 +100,4 @@ export function posture(g, n) {
   turn(r, B('forearm.R'), 'x', -P.arm * 0.3);
   r.updateMatrixWorld(true);
 }
+
