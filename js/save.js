@@ -1,7 +1,7 @@
 // 진행 상황 저장(브라우저 로컬). 저장이 막혀 있어도 게임은 그대로 동작한다.
 import { SAVE_KEY } from './config.js';
 
-const fresh = () => ({ unlocked: 1, records: {}, settings: { volume: 0.8, bright: 1 } });
+const fresh = () => ({ unlocked: 1, records: {}, settings: { volume: 0.8, bright: 1, fx: 1, jump: 1, ui: 1, amb: 1, hb: 1 } });
 
 export function load() {
   const d = fresh();

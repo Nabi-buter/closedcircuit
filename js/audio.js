@@ -1,6 +1,16 @@
 // 절차적 사운드: 외부 파일 없이 Web Audio로 생성한다.
 export class Sound {
-  constructor() { this.ac = null; this.vol = 0.8; this.tension = 0; this.hb = 0; }
+  constructor() {
+    this.ac = null; this.vol = 0.8; this.tension = 0; this.hb = 0;
+    // 소리 종류별 음량: fx(효과음) jump(깜짝 놀람) ui(인터페이스) amb(환경음) hb(긴장감·심장 박동)
+    this.levels = { fx: 1, jump: 1, ui: 1, amb: 1, hb: 1 };
+    // 종류마다 따로 묶인 출력(bus)으로 보낸다: 그 소리를 내는 동안만 출력 대상을 바꾼다
+    const BUS = { ui: ['switchCam', 'paper', 'write', 'click', 'ping', 'ok', 'bad', 'servo'], jump: ['scream', 'sting', 'slap'], hb: ['heartbeat'] };
+    for (const [bus, names] of Object.entries(BUS)) for (const n of names) {
+      const f = this[n]; if (typeof f !== 'function') continue;
+      this[n] = (...a) => { if (!this.ac) return; const m = this.master; this.master = this.bus[bus]; try { return f.apply(this, a); } finally { this.master = m; } };
+    }
+  }
 
   init() {
     if (this.ac) { this.ac.resume && this.ac.resume(); return; }
@@ -8,10 +18,12 @@ export class Sound {
     if (!AC) return;
     try { this.ac = new AC(); } catch (e) { return; }
     const ac = this.ac, len = ac.sampleRate * 2;
-    this.master = ac.createGain(); this.master.gain.value = this.vol;
+    this.main = ac.createGain(); this.main.gain.value = this.vol;
     // 리미터: 비명과 효과음이 겹쳐도 찢어지지 않게
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.2;
-    this.master.connect(lim).connect(ac.destination);
+    this.main.connect(lim).connect(ac.destination);
+    this.bus = {}; for (const k of Object.keys(this.levels)) { const g = ac.createGain(); g.gain.value = this.levels[k]; g.connect(this.main); this.bus[k] = g; }
+    this.master = this.bus.fx; // 따로 정하지 않은 소리는 효과음
     this.nb = ac.createBuffer(1, len, ac.sampleRate);
     const d = this.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.bb = ac.createBuffer(1, len, ac.sampleRate);
@@ -21,13 +33,13 @@ export class Sound {
     const rl = Math.floor(ac.sampleRate * 1.8), ir = ac.createBuffer(2, rl, ac.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); for (let i = 0; i < rl; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.2); }
     this.rev = ac.createConvolver(); this.rev.buffer = ir;
-    const rg = ac.createGain(); rg.gain.value = 0.5; this.rev.connect(rg).connect(this.master);
+    const rg = ac.createGain(); rg.gain.value = 0.5; this.rev.connect(rg).connect(this.main);
     this.ambient();
   }
 
   ambient() {
     const ac = this.ac, M = this.master;
-    this.amb = ac.createGain(); this.amb.connect(M); this.master = this.amb; // 정전 때 한꺼번에 끊을 수 있게 방 소리는 따로 묶는다
+    this.amb = ac.createGain(); this.amb.connect(this.bus.amb); this.master = this.amb; // 정전 때 한꺼번에 끊을 수 있게 방 소리는 따로 묶는다
     const room = ac.createBufferSource(); room.buffer = this.bb; room.loop = true;
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
     const g = ac.createGain(); g.gain.value = 0.55; room.connect(lp).connect(g).connect(this.master); room.start();
@@ -36,14 +48,15 @@ export class Sound {
     }
     const w = ac.createOscillator(); w.frequency.value = 7600; const wg = ac.createGain(); wg.gain.value = 0.002; w.connect(wg).connect(this.master); w.start();
     this.tg = ac.createGain(); this.tg.gain.value = 0;
-    const tl = ac.createBiquadFilter(); tl.type = 'lowpass'; tl.frequency.value = 360; tl.connect(this.tg).connect(this.master);
+    const tl = ac.createBiquadFilter(); tl.type = 'lowpass'; tl.frequency.value = 360; tl.connect(this.tg).connect(this.bus.hb); // 긴장 저음은 '긴장감'으로
     for (const f of [55, 55.7, 77.8]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(tl); o.start(); }
     this.master = M;
   }
   // 방 소리(형광등 웅웅거림·환기)를 줄이거나 되살린다
   duck(v, tc = 0.05) { if (this.amb) this.amb.gain.setTargetAtTime(v, this.ac.currentTime, tc); }
 
-  setVol(v) { this.vol = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ac.currentTime, 0.05); }
+  setVol(v) { this.vol = v; if (this.main) this.main.gain.setTargetAtTime(v, this.ac.currentTime, 0.05); }
+  setLevel(k, v) { this.levels[k] = v; if (this.bus && this.bus[k]) this.bus[k].gain.setTargetAtTime(v, this.ac.currentTime, 0.05); }
   setTension(x) { this.tension = x; if (this.tg) this.tg.gain.setTargetAtTime(x * x * 0.08, this.ac.currentTime, 0.8); }
   tick(dt) {
     if (!this.ac || this.tension < 0.55) return;
@@ -57,7 +70,7 @@ export class Sound {
     const g = this.ac.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
     node.connect(g).connect(this.master);
-    if (rev) { const r = this.ac.createGain(); r.gain.value = rev; g.connect(r).connect(this.rev); }
+    if (rev) { const r = this.ac.createGain(); r.gain.value = rev * (this.master.gain ? this.master.gain.value : 1); g.connect(r).connect(this.rev); } // 잔향도 그 종류의 음량을 따른다
   }
   noise(dur, { type = 'bandpass', f = 1800, q = 0.7, peak = 0.3, a = 0.005, at = 0, f2, rev = 0 } = {}) {
     if (!this.ac) return;

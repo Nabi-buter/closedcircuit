@@ -13,6 +13,9 @@ loadGhost(); // 그것의 3D 모델(제목 화면 뒤 영상에도 나온다)
 const $ = (s) => document.querySelector(s);
 const data = load();
 const snd = new Sound(); snd.vol = data.settings.volume;
+// 음량: 전체와 소리 종류별
+const VOLS = [['volume', '전체 음량'], ['fx', '효과음', '발소리·노크·문·잡음'], ['jump', '깜짝 놀람 소리', '비명·충격음'], ['ui', '인터페이스', '카메라 전환·보고서'], ['amb', '환경음', '형광등·환기 소리'], ['hb', '긴장감', '심장 박동·낮은 울림']];
+for (const [k] of VOLS.slice(1)) snd.levels[k] = data.settings[k] ?? 1;
 const feed = new Feed();
 const SPEED = Number(new URLSearchParams(location.search).get('speed')) || 1;
 
@@ -69,7 +72,9 @@ function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classL
 function applySettings() {
   document.documentElement.style.setProperty('--bright', data.settings.bright);
   snd.setVol(data.settings.volume);
-  for (const id of ['#set-vol', '#pause-vol']) $(id).value = data.settings.volume;
+  for (const [k] of VOLS.slice(1)) snd.setLevel(k, data.settings[k] ?? 1);
+  document.querySelectorAll('[data-mute]').forEach((b) => (b.textContent = data.settings.volume > 0 ? '모든 소리 끄기' : '소리 다시 켜기'));
+  document.querySelectorAll('[data-vols] input').forEach((i) => { i.value = data.settings[i.dataset.k] ?? 1; i.nextElementSibling.textContent = `${Math.round(i.value * 100)}%`; });
   $('#set-bright').value = data.settings.bright;
 }
 
@@ -92,7 +97,22 @@ $('#title-menu').addEventListener('click', (e) => {
 });
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => openPanel(null)));
 $('#night-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-night]'); if (b && !b.disabled) startNight(+b.dataset.night); });
-for (const id of ['#set-vol', '#pause-vol']) $(id).addEventListener('input', (e) => { data.settings.volume = +e.target.value; applySettings(); save(data); });
+// 음량 슬라이더(설정·일시 정지 화면 모두): 바꾸면 그 종류의 소리를 잠깐 들려준다
+const PREVIEW = { volume: () => snd.knock(), fx: () => snd.knock(), jump: () => snd.sting(), ui: () => snd.switchCam(), amb: () => {}, hb: () => snd.heartbeat() };
+let prevT = 0;
+document.querySelectorAll('[data-vols]').forEach((box) => {
+  box.innerHTML = VOLS.map(([k, l, d]) => `<label class="row vol"><span>${l}${d ? `<small>${d}</small>` : ''}</span><input type="range" min="0" max="1" step="0.05" data-k="${k}"><b></b></label>`).join('')
+    + '<button class="ghost small" data-mute>모든 소리 끄기</button>';
+  box.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => {
+    snd.init(); data.settings[i.dataset.k] = +i.value; applySettings(); save(data);
+    clearTimeout(prevT); prevT = setTimeout(() => PREVIEW[i.dataset.k](), 180);
+  }));
+  box.querySelector('[data-mute]').addEventListener('click', () => {
+    snd.init(); const s = data.settings;
+    if (s.volume > 0) { s.muted = s.volume; s.volume = 0; } else s.volume = s.muted || 0.8;
+    applySettings(); save(data);
+  });
+});
 $('#set-bright').addEventListener('input', (e) => { data.settings.bright = +e.target.value; applySettings(); save(data); });
 let resetArmed = false;
 $('#btn-reset').addEventListener('click', (e) => {

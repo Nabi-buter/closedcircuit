@@ -264,3 +264,12 @@ body.nightmare #chk-view { cursor: grab; touch-action: none; }
 .chk-cams button[aria-pressed="true"] { border-color: var(--phos); color: #e6ebe0; box-shadow: 0 0 0 1px var(--phos); }
 .chk-help { margin: 0; font: 12px var(--sys); color: #6c7068; }
 @media (max-width: 760px) { .chk-head span { display: none; } .chk-cams button { padding: 6px 7px; font-size: 11px; } }
+/* 음량 설정 */
+.vols { display: flex; flex-direction: column; margin-bottom: 6px; }
+.vols .row.vol { padding: 6px 0; gap: 10px; display: grid; grid-template-columns: 1fr 150px 40px; }
+@media (max-width: 600px) { .vols .row.vol { grid-template-columns: 1fr 110px 38px; } .vols .row.vol input { width: 110px; } }
+.vols .row.vol span { display: flex; flex-direction: column; font-size: 14px; }
+.vols .row.vol small { font-size: 11px; opacity: .55; }
+.vols .row.vol input { width: 150px; }
+.vols .row.vol b { width: 40px; text-align: right; font: 500 12px var(--mono, monospace); opacity: .75; }
+.vols [data-mute] { margin-top: 6px; align-self: flex-start; font-size: 13px; padding: 6px 12px; }
