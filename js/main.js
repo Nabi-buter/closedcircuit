@@ -469,12 +469,16 @@ function gameFrame(dt) {
     // 오른손이 '쾅' → 0.45초 뒤 왼손이 한 번 더 '쾅' → 둘 다 떨다가, 끼익 긁으며 아래로 미끄러진다
     if (t > 0.45 && !hand.s2) { hand.s2 = true; snd.slap(); glitch = Math.max(glitch, 0.5); $('#s-game').classList.add('shake'); }
     if (t > 1.25 && !hand.sq) { hand.sq = true; snd.squeak(1.3); }
-    if (t > 1.25) smear[hand.cam] = { a: Math.max(smear[hand.cam]?.a ?? 0, Math.min(1, (t - 1.25) / 1.2)), x: 0.5 };
+    if (t > 1.25) smear[hand.cam] = { a: Math.max(smear[hand.cam]?.a ?? 0, Math.min(1, (t - 1.25) / 1.2)), x: 0.5, prints: hand.prints };
     if (t > 2.7 || ri !== hand.cam) hand = null;
     else {
       const one = (t0, x, rot, flip) => { const u = t - t0; if (u < 0) return null; const slide = u > 1.25 - t0 ? u - (1.25 - t0) : 0;
         return { s: u < 0.12 ? 1.28 - u * 2.3 : 1, a: slide ? Math.max(0, 1 - slide / 1.4) : 1, y: slide ? slide * (flip ? 0.33 : 0.4) : (Math.random() - 0.5) * 0.008, x: x + (slide ? 0 : (Math.random() - 0.5) * 0.006), rot, flip }; };
       hv = [one(0.45, 0.24, 0.26, true), one(0, 0.66, -0.12, false)].filter(Boolean); if (hv[1]) { hv[0].s *= 0.88; hv[0].y += 0.07; }
+      // 붙어 있는 동안 경련하듯 움찔거리고, 유리를 누르며 손가락을 벌린다
+      if (t < 1.25) for (const h of hv) { if (Math.random() < 0.12) h.rot += (Math.random() - 0.5) * 0.08; h.s *= 1 + Math.min(0.05, t * 0.04); }
+      // 핏자국은 손이 미끄러지기 시작한 자리에 손 모양 그대로 남는다
+      if (t <= 1.25 && hv.length === 2) hand.prints = hv.map((h) => ({ x: h.x, y: h.y, s: h.s, rot: h.rot, flip: h.flip }));
     }
   }
   // 화면 흔들림은 지금 벌어지는 연출에서 매 프레임 정한다(연출 도중 카메라를 바꿔도 흔들림이 남지 않게)
@@ -482,7 +486,7 @@ function gameFrame(dt) {
   const sm = smear[ri], osd = osdFor(an);
   if (sess.cfg.nightmare) { const p = pans.get(ROOMS[ri].id) || [0, 0]; osd.pan = [p[0], p[1], PAN.yaw]; }
   if (osdMsg) osd.label = Math.random() < 0.88 ? osdMsg.text : `${ROOMS[ri].cam}  ▒▒▒`;
-  const opt = { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: gl.draw || false, hand: hv, smear: sm ? sm.a : 0, smearX: sm ? sm.x : 0 };
+  const opt = { glitch: scan ? Math.max(glitch, 0.12) : glitch, glimpse: gl.draw || false, hand: hv, smear: sm ? sm.a : 0, smearX: sm ? sm.x : 0, prints: sm?.prints };
   if (gl.draw === 'self' && ghost) { const k = Math.min(1, (4.5 - ghost.show) / 3.2), e = k * k * (3 - 2 * k); opt.zoom = { s: 1 + e * 1.9, x: 0.5, y: 0.46 }; }
   if (gl.draw === 'sub') { feed.present(feedCtx, ROOMS[ri], { kind: 'scare', mode: 'face' }, clock, osd, { glitch: 0.1 }); frameT = 0; }
   else if (!jump && frameDue(dt, glitch > 0.6 || gl.start || !!hv || !!osdMsg || gl.draw === 'self' || (panned && frameT > 0.04))) feed.present(feedCtx, ROOMS[ri], view(an), clock, osd, opt);
@@ -492,7 +496,7 @@ function gameFrame(dt) {
     const i = thumbI++ % thumbs.length, r = sess.cams[i];
     const tg = ghost && ghost.type === 'thumb' && ghost.cam === r && r !== ri;
     const ts = smear[r];
-    feed.present(thumbs[i], ROOMS[r], view(sess.anoms.get(r)), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg, smear: ts ? ts.a : 0, smearX: ts ? ts.x : 0 });
+    feed.present(thumbs[i], ROOMS[r], view(sess.anoms.get(r)), clock, null, { thumb: true, glitch: i === sess.cur ? glitch : tg ? 0.08 : 0, glimpse: tg, smear: ts ? ts.a : 0, smearX: ts ? ts.x : 0, prints: ts?.prints });
   }
   $('#clock').textContent = hm(sess.hour);
   meterT -= dt;
