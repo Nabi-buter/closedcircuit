@@ -74,8 +74,8 @@ function applySettings() {
   snd.setVol(data.settings.volume);
   for (const [k] of VOLS.slice(1)) snd.setLevel(k, data.settings[k] ?? 1);
   document.querySelectorAll('[data-mute]').forEach((b) => (b.textContent = data.settings.volume > 0 ? '모든 소리 끄기' : '소리 다시 켜기'));
-  document.querySelectorAll('[data-vols] input').forEach((i) => { i.value = data.settings[i.dataset.k] ?? 1; i.nextElementSibling.textContent = `${Math.round(i.value * 100)}%`; });
-  $('#set-bright').value = data.settings.bright;
+  document.querySelectorAll('[data-vols] [data-b]').forEach((i) => { i.value = data.settings.bright; i.nextElementSibling.textContent = `${Math.round(data.settings.bright * 100)}%`; });
+  document.querySelectorAll('[data-vols] input[data-k]').forEach((i) => { i.value = data.settings[i.dataset.k] ?? 1; i.nextElementSibling.textContent = `${Math.round(i.value * 100)}%`; });
 }
 
 // ───────── 타이틀
@@ -102,8 +102,10 @@ const PREVIEW = { volume: () => snd.knock(), fx: () => snd.knock(), jump: () => 
 let prevT = 0;
 document.querySelectorAll('[data-vols]').forEach((box) => {
   box.innerHTML = VOLS.map(([k, l, d]) => `<label class="row vol"><span>${l}${d ? `<small>${d}</small>` : ''}</span><input type="range" min="0" max="1" step="0.05" data-k="${k}"><b></b></label>`).join('')
-    + '<button class="ghost small" data-mute>모든 소리 끄기</button>';
-  box.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => {
+    + '<button class="ghost small" data-mute>모든 소리 끄기</button>'
+    + '<label class="row vol bright"><span>화면 밝기<small>어두운 곳이 잘 안 보이면 올리세요</small></span><input type="range" min="0.7" max="1.5" step="0.05" data-b><b></b></label>';
+  box.querySelector('[data-b]').addEventListener('input', (e) => { data.settings.bright = +e.target.value; applySettings(); save(data); });
+  box.querySelectorAll('input[data-k]').forEach((i) => i.addEventListener('input', () => {
     snd.init(); data.settings[i.dataset.k] = +i.value; applySettings(); save(data);
     clearTimeout(prevT); prevT = setTimeout(() => PREVIEW[i.dataset.k](), 180);
   }));
@@ -113,7 +115,6 @@ document.querySelectorAll('[data-vols]').forEach((box) => {
     applySettings(); save(data);
   });
 });
-$('#set-bright').addEventListener('input', (e) => { data.settings.bright = +e.target.value; applySettings(); save(data); });
 let resetArmed = false;
 $('#btn-reset').addEventListener('click', (e) => {
   if (!resetArmed) { resetArmed = true; e.target.textContent = '한 번 더 누르면 초기화됩니다'; return; }

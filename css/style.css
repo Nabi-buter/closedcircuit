@@ -32,7 +32,7 @@ body.flick #app { animation: flick 0.18s steps(2) infinite; }
 
 /* 타이틀 */
 #s-title { align-items: center; justify-content: flex-start; }
-#title-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55) blur(1px); }
+#title-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(calc(.55 * var(--bright, 1))) blur(1px); }
 #s-title::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,6,5,.92) 0%, rgba(5,6,5,.55) 50%, rgba(5,6,5,.2) 100%); }
 .title-wrap { position: relative; padding: 0 max(7vw, 24px); max-width: 100%; }
 .kicker { font: 15px var(--sys); color: var(--dim); margin: 0 0 8px; }
@@ -137,7 +137,7 @@ h1 { font: 800 clamp(48px, 9vw, 112px)/1 "Nanum Myeongjo", serif; margin: 0 0 40
 .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .cams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .cam { position: relative; padding: 0; border: 1px solid var(--line); background: #000; aspect-ratio: 16 / 9; overflow: hidden; }
-.cam canvas { display: block; width: 100%; height: 100%; opacity: .75; }
+.cam canvas { display: block; width: 100%; height: 100%; opacity: .75; filter: brightness(var(--bright, 1)); }
 .cam span { position: absolute; left: 4px; right: 4px; top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; font: 700 11px var(--sys); color: #dfe6da; text-shadow: 0 1px 2px #000; }
 .cam:hover canvas { opacity: 1; }
 .cam.on { border-color: var(--phos); box-shadow: 0 0 0 1px var(--phos); }
@@ -256,7 +256,7 @@ body.nightmare #feed:active { cursor: grabbing; }
 .chk-head b { font-size: 16px; color: #e6ebe0; letter-spacing: .06em; }
 .chk-head span { flex: 1; color: var(--dim); }
 .chk-head .ghost { color: #c9cbbf; border-color: #4a4e48; }
-#chk-view { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 1px solid #3a3e38; background: #000; min-height: 0; max-height: calc(100vh - 210px); object-fit: contain; }
+#chk-view { filter: brightness(var(--bright, 1)) contrast(1.05); width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 1px solid #3a3e38; background: #000; min-height: 0; max-height: calc(100vh - 210px); object-fit: contain; }
 body.nightmare #chk-view { cursor: grab; touch-action: none; }
 .chk-cams { display: flex; flex-wrap: wrap; gap: 6px; }
 .chk-cams button { padding: 7px 10px; font: 12px var(--sys); background: #101310; border: 1px solid var(--line); color: #c9cbbf; }
@@ -273,3 +273,4 @@ body.nightmare #chk-view { cursor: grab; touch-action: none; }
 .vols .row.vol input { width: 150px; }
 .vols .row.vol b { width: 40px; text-align: right; font: 500 12px var(--mono, monospace); opacity: .75; }
 .vols [data-mute] { margin-top: 6px; align-self: flex-start; font-size: 13px; padding: 6px 12px; }
+.vols .row.vol.bright { margin-top: 10px; padding-top: 12px; border-top: 1px solid #2a2e28; }
