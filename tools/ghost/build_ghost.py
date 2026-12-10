@@ -200,7 +200,7 @@ for bi in BRANCH:
     db, _, _ = seg_dist(np.stack(head_param(bv), -1), bi); dent += 0.0018 * np.exp(-(db / 0.0025) ** 2) * on
 cr = crater_d(bv); dent += on * (0.008 * np.exp(-(cr / 0.011) ** 4) + 0.002 * np.exp(-(cr / 0.02) ** 2))
 # 왼쪽 볼: 손톱으로 깊게 긁어 판 세 줄(눈 밑에서 턱 쪽으로 비스듬히)
-CLAW = [jag([(0.27 + 0.085 * j, -0.016 + 0.002 * j), (0.39 + 0.085 * j, -0.05 + 0.003 * j), (0.48 + 0.08 * j, -0.088 + 0.006 * j)], 9, 0.002, 30 + j) for j in range(3)]
+CLAW = [jag([(0.2 + 0.07 * j, -0.022 + 0.011 * j), (0.36 + 0.07 * j, -0.05 + 0.011 * j), (0.52 + 0.065 * j, -0.074 + 0.01 * j)], 9, 0.002, 30 + j) for j in range(3)]   # 광대에서 귀 쪽 턱으로 비스듬히
 def claw_d(p):
     q = np.stack(head_param(p), -1); out = []
     for c in CLAW:
@@ -303,12 +303,12 @@ for s, k in (('L', 1), ('R', -1)):
     e = np.array(EYE[s]); v_ = P_ - e; r_ = np.hypot(v_[..., 0], v_[..., 2]); a_ = np.arctan2(v_[..., 2], v_[..., 0] * k)
     crease += (r_ > 0.018) * (r_ < 0.034) * (np.abs(a_) < 0.7) * sstep(0.85, 0.98, np.cos(a_ * 22) * 0.5 + 0.5) * 0.14 * (v_[..., 1] < 0.02)
     nl = np.abs((P_[..., 0] - (MOUTH.x + k * 0.016)) - k * (P_[..., 2] - MOUTH.z) * 0.35)   # 팔자 주름
-    crease += sstep(0.0035, 0.0008, nl) * (P_[..., 2] > MOUTH.z - 0.012) * (P_[..., 2] < MOUTH.z + 0.03) * (P_[..., 1] < MOUTH.y + 0.02) * 0.6
+    crease += sstep(0.0035, 0.0008, nl) * (P_[..., 2] > MOUTH.z - 0.012) * (P_[..., 2] < MOUTH.z + 0.03) * (P_[..., 1] < MOUTH.y + 0.02) * 0.28
 col = mixc(col, (0.1, 0.08, 0.08), np.clip(crease * (0.6 + 0.6 * fbm(pos, 50, 2, 9)), 0, 1) * headm)
 # 입술·입가: 검푸르게 죽은 입술, 말라 갈라진 세로 금
 dm = np.linalg.norm((P_ - np.array(MOUTH)) * [0.8, 1, 1.4], axis=-1)
-col = mixc(col, (0.13, 0.08, 0.1), sstep(0.03, 0.017, dm) * headm)
-col = mixc(col, (0.03, 0.0, 0.0), sstep(0.024, 0.016, dm) * sstep(0.7, 0.95, np.cos(P_[..., 0] * 2 * math.pi / 0.0032) * 0.5 + 0.5) * headm * 0.7)
+col = mixc(col, (0.2, 0.11, 0.12), sstep(0.019, 0.013, dm) * headm)
+col = mixc(col, (0.03, 0.0, 0.0), sstep(0.018, 0.013, dm) * sstep(0.7, 0.95, np.cos(P_[..., 0] * 2 * math.pi / 0.0032) * 0.5 + 0.5) * headm * 0.7)
 # 왼쪽 볼의 긁힌 상처: 가운데는 검붉게 파이고 둘레는 벌겋게 부어 헌 살
 for d_, t_ in claw_d(P_):
     tt = np.sin(np.clip(t_, 0, 1) * math.pi) ** 0.5 * headm
@@ -325,7 +325,7 @@ cd, cs, ctp, con = crack_field(pos)
 col = mixc(col, (0.32, 0.05, 0.05), sstep(0.009, 0.003, cd) * con * 0.85)
 col = mixc(col, (0.04, 0.0, 0.0), sstep(0.0032, 0.0008, cd) * con)
 hp_ = np.stack(head_param(pos), -1)
-crp = crater_d(pos)   # 함몰: 가장자리는 벌겋게 헌 살, 가운데는 검붉은 구멍
+crp = crater_d(pos) + 0.006 * (fbm(pos, 70, 3, 31) - 0.5)   # 함몰: 가장자리는 벌겋게 헌 살, 가운데는 검붉은 구멍
 col = mixc(col, (0.3, 0.06, 0.05), sstep(0.02, 0.011, crp) * con * 0.9)
 col = mixc(col, (0.05, 0.0, 0.0), sstep(0.011, 0.005, crp) * con)
 for bi in BRANCH:
@@ -347,8 +347,8 @@ def flow(start, L, w0, seed, branch=True):
         g = Vector((0, 0, -1)); t = g - n * g.dot(n)
         if t.length < 0.25: break                       # 아래를 향한 면(턱 밑 등): 떨어져 나간다
         t.normalize()
-        wob = n.cross(t) * float(r.normal(0, 0.35))
-        dirv = (t + prev * 0.9 + wob).normalized(); prev = dirv
+        wob = n.cross(t) * (float(r.normal(0, 0.5)) + 0.45 * float(np.sin(d * 90 + seed * 1.7)))
+        dirv = (t + prev * 0.75 + wob).normalized(); prev = dirv
         q = p + dirv * step; h = skin_tree.find_nearest(q)
         if h[0] is None: break
         p, n = h[0] + h[1] * 0.0001, h[1]; d += step
@@ -364,18 +364,18 @@ rngb = np.random.default_rng(17); pts = []
 def add_flow(start, L, w, seed): pts.extend(flow(tuple(np.asarray(start, float)), L, w * 1.3, seed))
 for s, k in (('L', 1), ('R', -1)):   # 피눈물: 아래 눈꺼풀에서 굵게 두세 줄기
     e = EYE[s]
-    for j, dx in enumerate((-0.004, 0.003, 0.009)):
-        add_flow((e.x + k * dx, e.y - 0.006, e.z - 0.008), rngb.uniform(0.07, 0.15) * (0.6 if j == 2 else 1), 0.0026 if j < 2 else 0.0016, 100 + j * 10 + k)
-for j, ci in enumerate((9, 31, 52, 70, 96, 110)):   # 깨진 틈에서: 길이·굵기가 제각각
+    for j, (dx, L, w) in enumerate(((-0.002, 0.15, 0.0028), (0.008, 0.045, 0.0015)) if k > 0 else ((0.001, 0.09, 0.0024), (-0.007, 0.13, 0.0018))):
+        add_flow((e.x + k * dx, e.y - 0.006, e.z - 0.008 - 0.002 * j), L, w, 100 + j * 10 + k)
+for j, ci in enumerate((14, 61, 104)):   # 깨진 틈에서: 길이·굵기가 제각각
     th, zz = CRACK[ci]
-    add_flow((HC.x + math.sin(th) * (HR + 0.01), HC.y - math.cos(th) * (HR + 0.01), EZ + zz - 0.002), rngb.uniform(0.02, 0.12), rngb.uniform(0.0011, 0.0027), 200 + j)
+    add_flow((HC.x + math.sin(th) * (HR + 0.01), HC.y - math.cos(th) * (HR + 0.01), EZ + zz - 0.002), (0.11, 0.035, 0.07)[j], (0.0024, 0.0012, 0.0018)[j], 200 + j)
 for c in CLAW:   # 긁힌 상처에서 배어 나와 흐른 피
     for j, ci in enumerate((len(c) // 4, len(c) // 2, len(c) * 3 // 4)):
         th, zz = c[ci]
-        if rngb.random() < 0.8: add_flow((HC.x + math.sin(th) * (HR + 0.01), HC.y - math.cos(th) * (HR + 0.01), EZ + zz - 0.002), rngb.uniform(0.015, 0.07), rngb.uniform(0.0009, 0.0018), 500 + j + int(ci))
+        if rngb.random() < 0.35: add_flow((HC.x + math.sin(th) * (HR + 0.01), HC.y - math.cos(th) * (HR + 0.01), EZ + zz - 0.002), rngb.uniform(0.01, 0.04), rngb.uniform(0.0008, 0.0014), 500 + j + int(ci))
 add_flow((HC.x + math.sin(CRATER[0]) * (HR + 0.01), HC.y - math.cos(CRATER[0]) * (HR + 0.01), EZ + CRATER[1] - 0.012), 0.16, 0.0032, 250)
-for j, dx in enumerate((-0.019, -0.011, -0.003, 0.005, 0.013, 0.02)):   # 입: 아랫입술과 입꼬리에서 턱과 목으로
-    add_flow((MOUTH.x + dx, MOUTH.y + 0.006, MOUTH.z - 0.012 - abs(dx) * 0.2), rngb.uniform(0.08, 0.24), rngb.uniform(0.0018, 0.0034), 300 + j)
+for j, (dx, L, w) in enumerate(((-0.004, 0.22, 0.0034), (0.017, 0.07, 0.0016), (-0.018, 0.12, 0.0022))):   # 입: 아랫입술 가운데와 입꼬리에서 턱과 목으로
+    add_flow((MOUTH.x + dx, MOUTH.y + 0.006, MOUTH.z - 0.012 - abs(dx) * 0.2), L, w, 300 + j)
 add_flow((-0.006, MOUTH.y - 0.004, MOUTH.z + 0.022), 0.05, 0.0016, 400)   # 콧구멍
 PP = np.array([q[0] for q in pts]); PW = np.array([q[1] for q in pts]); PN = np.array([q[2] for q in pts])
 tree_b = cKDTree(PP)
@@ -391,11 +391,11 @@ rim.ravel()[c2] = (sstep(ww * 0.55, ww * 0.85, d2) * sstep(ww * 1.05, ww * 0.85,
 for s, k in (('L', 1), ('R', -1)):   # 눈 밑에서 볼로 번진 옅은 피(문질러진 듯)
     e = np.array(EYE[s]); q_ = (P_ - e).copy(); q_[..., 2] = np.clip(q_[..., 2], -9, 0) * 0.5 + np.clip(q_[..., 2], 0, 9) * 2.5
     blood = np.maximum(blood, sstep(0.024, 0.01, np.linalg.norm(q_, axis=-1) + 0.012 * fbm(pos, 40, 3, 60 + k)) * 0.45 * (nrm[..., 1] < 0.3))
-blood = np.maximum(blood, sstep(0.02, 0.008, dm) * headm * 0.8)
+blood = np.maximum(blood, sstep(0.0135, 0.007, dm + 0.004 * fbm(pos, 60, 3, 77)) * headm * 0.7)
 # 튄 피: 얼굴·목에 크고 작은 핏방울
 rs = np.random.default_rng(23); spat = np.zeros_like(lum)
-for _ in range(90):
-    th, zz = rs.uniform(-1.0, 1.0), rs.uniform(-0.1, 0.07)
+for _ in range(55):
+    th, zz = rs.uniform(-1.0, 1.0), rs.uniform(-0.1, 0.02)
     h = skin_tree.find_nearest(Vector((HC.x + math.sin(th) * (HR + 0.02), HC.y - math.cos(th) * (HR + 0.02), EZ + zz)))
     if h[0] is None or h[1].y > 0.2: continue
     c3 = np.array(h[0]); rr = rs.choice([0.0007, 0.0011, 0.0018, 0.0028], p=[0.45, 0.3, 0.17, 0.08])

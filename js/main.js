@@ -22,6 +22,7 @@ let sess = null, nightN = 1, clock = 0, last = performance.now();
 let frameT = 0, frameGap = 0.08;
 const frameDue = (dt, force) => { frameT += dt; if (!force && frameT < frameGap) return false; frameT = 0; frameGap = 0.07 + Math.random() * 0.04 + (Math.random() < 0.04 ? 0.12 : 0); return true; };
 let glitch = 0, scan = null, flickT = 0, dying = null, thumbs = [], thumbI = 0, thumbT = 0, meterT = 0;
+let rawDt = 0; // 실제로 흐른 시간(느린 기기에서도 튀어나오는 장면 길이가 늘어지지 않게)
 let jump = null; // 인물이 화면 앞에 튀어나오는 중: { cam, t }
 let ghost = null; // 이상 현상과 별개로 잠깐 비치는 그것: { type: flash|thumb|look, cam, t, show }
 let bo = null;      // 정전: { t, cues } 화면이 모두 꺼지고, 다시 켜지면 모든 카메라에 그것이 서 있다
@@ -454,23 +455,30 @@ function gameFrame(dt) {
   const gl = ghostFrame(dt, ri, an);
   const view = (x) => (x && x.vanish != null ? null : x); // 사라진 인물은 그리지 않는다
   if (jump) { // 튀어나온 얼굴
-    jump.t += dt;
+    jump.t += rawDt;
     const flash = $('#scare-flash');
     if (jump.t < 0.85) {
       flash.classList.toggle('on', jump.t < 0.5 && Math.random() < 0.6);
-      feed.present(feedCtx, ROOMS[jump.cam], { kind: 'scare', mode: 'face' }, clock, osdFor(null), { glitch: 0.15 + Math.random() * 0.45 });
+      const st = jump.t < 0.07 ? 0 : jump.t < 0.15 ? 1 : 2; // 멀리서 → 다가오며 → 렌즈 앞(달려드는 세 장면)
+      feed.present(feedCtx, ROOMS[jump.cam], { kind: 'scare', mode: 'face', st }, clock, osdFor(null), { glitch: (st < 2 ? 0.35 : 0.15) + Math.random() * 0.4 });
     } else { smear[jump.cam] = { a: 1, x: 0.3 + Math.random() * 0.4 }; jump = null; flash.classList.remove('on'); $('#s-game').classList.remove('shake'); glitch = 1; snd.static(0.5, 0.25); }
   }
   let hv = null;
   if (hand) { // 손바닥이 렌즈에 '쾅' 붙었다가, 떨면서 아래로 미끄러져 사라지고 피 얼룩이 남는다
     hand.t += dt; const t = hand.t;
-    if (t > 1.05 && !hand.sq) { hand.sq = true; snd.squeak(1.3); }
-    if (t > 1.05) smear[hand.cam] = { a: Math.max(smear[hand.cam]?.a ?? 0, Math.min(1, (t - 1.05) / 1.2)), x: 0.5 };
-    if (t > 2.5 || ri !== hand.cam) hand = null;
-    else hv = { s: t < 0.12 ? 1.28 - t * 2.3 : 1, a: t < 1.05 ? 1 : Math.max(0, 1 - (t - 1.05) / 1.4), y: t < 1.05 ? (Math.random() - 0.5) * 0.008 : (t - 1.05) * 0.38, x: 0.5 + (t < 1.05 ? (Math.random() - 0.5) * 0.006 : 0), rot: -0.08 };
+    // 오른손이 '쾅' → 0.45초 뒤 왼손이 한 번 더 '쾅' → 둘 다 떨다가, 끼익 긁으며 아래로 미끄러진다
+    if (t > 0.45 && !hand.s2) { hand.s2 = true; snd.slap(); glitch = Math.max(glitch, 0.5); $('#s-game').classList.add('shake'); }
+    if (t > 1.25 && !hand.sq) { hand.sq = true; snd.squeak(1.3); }
+    if (t > 1.25) smear[hand.cam] = { a: Math.max(smear[hand.cam]?.a ?? 0, Math.min(1, (t - 1.25) / 1.2)), x: 0.5 };
+    if (t > 2.7 || ri !== hand.cam) hand = null;
+    else {
+      const one = (t0, x, rot, flip) => { const u = t - t0; if (u < 0) return null; const slide = u > 1.25 - t0 ? u - (1.25 - t0) : 0;
+        return { s: u < 0.12 ? 1.28 - u * 2.3 : 1, a: slide ? Math.max(0, 1 - slide / 1.4) : 1, y: slide ? slide * (flip ? 0.33 : 0.4) : (Math.random() - 0.5) * 0.008, x: x + (slide ? 0 : (Math.random() - 0.5) * 0.006), rot, flip }; };
+      hv = [one(0.45, 0.24, 0.26, true), one(0, 0.66, -0.12, false)].filter(Boolean); if (hv[1]) { hv[0].s *= 0.88; hv[0].y += 0.07; }
+    }
   }
   // 화면 흔들림은 지금 벌어지는 연출에서 매 프레임 정한다(연출 도중 카메라를 바꿔도 흔들림이 남지 않게)
-  $('#s-game').classList.toggle('shake', !!jump || (!!hand && hand.t <= 0.18));
+  $('#s-game').classList.toggle('shake', !!jump || (!!hand && (hand.t <= 0.18 || (hand.t > 0.45 && hand.t <= 0.6))));
   const sm = smear[ri], osd = osdFor(an);
   if (sess.cfg.nightmare) { const p = pans.get(ROOMS[ri].id) || [0, 0]; osd.pan = [p[0], p[1], PAN.yaw]; }
   if (osdMsg) osd.label = Math.random() < 0.88 ? osdMsg.text : `${ROOMS[ri].cam}  ▒▒▒`;
@@ -593,7 +601,7 @@ function titleFrame(dt) {
   if (ghostReady() && frameDue(dt, false)) feed.present(titleCtx, ROOMS[0], an, clock, null, { glitch: titleFig > 0 ? 0.5 : 0 });
 }
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
+  rawDt = Math.min(0.5, (now - last) / 1000); const dt = Math.min(0.1, rawDt); last = now; clock += dt;
   snd.tick(dt);
   try {
     if (mode === 'title') titleFrame(dt);

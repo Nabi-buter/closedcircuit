@@ -30,7 +30,7 @@ export class Feed {
   key0(room, an, t) {
     if (!an || an.kind === 'camera') return room.id;
     if (an.kind === 'light') return Math.sin(t * 31) * Math.sin(t * 4.7) > 0.86 ? room.id : room.id + '|dark';
-    if (an.kind === 'scare') return `${room.id}|scare:${an.mode}${an.dark ? '|dark' : ''}`;
+    if (an.kind === 'scare') return `${room.id}|scare:${an.mode}${an.mode === 'face' ? ':' + (an.st ?? 2) : ''}${an.dark ? '|dark' : ''}`;
     if (an.kind === 'figure') return `${room.id}|f${an.target}:${Math.round((an.p || 0) * 20)}:${an.p > 0.45 ? 'e' : ''}`;
     return `${room.id}|${an.kind}:${an.target}${an.k ? ':' + an.k : ''}`;
   }
@@ -116,10 +116,10 @@ export class Feed {
     if (!opt.thumb && Math.random() < 0.08) { const y = Math.random() * ch, h = 2 + Math.random() * 6; ctx.drawImage(ctx.canvas, 0, y, cw, h, (Math.random() - 0.5) * 16, y, cw, h); }
     // 렌즈에 남은 피 얼룩 / 렌즈에 붙은 손(초점이 안 맞아 뿌옇다)
     if (opt.smear > 0) { const sm = smearImage(), sx = opt.smearX ?? 0.6; ctx.globalAlpha = Math.min(1, opt.smear) * 0.7; ctx.drawImage(sm, cw * (sx - 0.22), -ch * 0.05 + (1 - Math.min(1, opt.smear)) * ch * 0.05, cw * 0.44, ch * 1.05); ctx.globalAlpha = 1; }
-    if (opt.hand) {
-      const hi = ghostHand() || handImage(), h = opt.hand, hw = cw * 0.58 * h.s, hh = hw * (hi.height / hi.width);
+    if (opt.hand) for (const h of [].concat(opt.hand)) { // 손 하나 또는 둘(둘째는 왼손: 좌우를 뒤집는다)
+      const hi = ghostHand() || handImage(), hw = cw * 0.58 * h.s, hh = hw * (hi.height / hi.width);
       ctx.save(); ctx.globalAlpha = h.a;
-      ctx.translate(cw * h.x, ch * (0.5 + h.y)); ctx.rotate(h.rot || 0); ctx.drawImage(hi, -hw / 2, -hh * 0.55, hw, hh); ctx.restore();
+      ctx.translate(cw * h.x, ch * (0.5 + h.y)); ctx.rotate(h.rot || 0); if (h.flip) ctx.scale(-1, 1); ctx.drawImage(hi, -hw / 2, -hh * 0.55, hw, hh); ctx.restore();
     }
     if (this.dim) { ctx.fillStyle = `rgba(0,0,0,${this.dim})`; ctx.fillRect(0, 0, cw, ch); }
     // 노출 미세 흔들림

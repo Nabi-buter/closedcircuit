@@ -75,7 +75,7 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
   b.traces.forEach((g, i) => (g.visible = !!(an && an.kind === 'trace' && an.target === i)));
   for (const [id, g] of b.extras) g.visible = !!(an && an.kind === 'extra' && an.target === id);
   b.figs.flat().forEach((g) => (g.visible = false));
-  b.scareLight.intensity = 0; b.plate.visible = false;
+  b.scareLight.intensity = 0; b.plate.visible = false; b.faceDim = 1;
   if (an && an.kind === 'scare') placeScare(room, b, an);
   else if (an && an.kind === 'figure' && b.figs[an.target]) {
     const f = room.figures[an.target], p = Math.round((an.p || 0) * 20) / 20, k = p * p;
@@ -106,7 +106,8 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
     posture(g, 3); g.visible = true;
   }
   b.R.set(!dark);
-  b.scene.environmentIntensity = (room.env ?? 0.12) * (dark ? 0.12 : 1);
+  if (b.faceDim < 1) { for (const [l] of b.R.L) l.intensity *= b.faceDim; for (const [m] of b.R.E) m.emissiveIntensity *= b.faceDim; }
+  b.scene.environmentIntensity = (room.env ?? 0.12) * (dark ? 0.12 : 1) * b.faceDim;
   renderer.toneMappingExposure = room.exposure ?? 1;
   renderer.render(b.scene, b.cam);
   c.drawImage(renderer.domElement, 0, 0, W, H);
@@ -166,7 +167,13 @@ function tint(g, col) {
     m.material = u.mt;
   });
 }
-const FACE_UP = 0.035, FACE_FWD = 0.07, FACE_D = 0.23; // 튀어나오는 얼굴: 머리 뼈에서 얼굴 가운데까지, 렌즈에서 얼굴까지
+const FACE_UP = 0.035, FACE_FWD = 0.07, FACE_D = 0.23;
+// 달려드는 세 장면: 거리, 화면 위아래·좌우 자리, 고개 숙임(tilt)·꺾임(roll), 조명, 방 밝기(가까운 얼굴에 노출이 맞춰져 둘레가 어두워진다)
+const SCARE = [
+  { d: 0.62, up: -0.07, side: 0.06, tilt: 0.1, roll: 0.12, light: 0.35, dim: 0.6 },
+  { d: 0.36, up: -0.035, side: -0.035, tilt: -0.12, roll: -0.18, light: 0.4, dim: 0.42 },
+  { d: 0.2, up: -0.012, side: 0.018, tilt: -0.3, roll: 0.46, light: 0.42, dim: 0.28 },
+]; // 튀어나오는 얼굴: 머리 뼈에서 얼굴 가운데까지, 렌즈에서 얼굴까지
 // 게임 오버 연출: 'behind'는 정해진 자리(감시실이면 의자 바로 뒤), 'face'는 렌즈 바로 앞
 function placeScare(room, b, an) {
   if (an.mode === 'none') return; // 인물 없이(조명만 바꿀 때)
@@ -180,15 +187,23 @@ function placeScare(room, b, an) {
       b.plate.position.copy(cam).addScaledVector(fwd, 0.42).addScaledVector(up, -0.035);
       b.plate.quaternion.copy(b.cam.quaternion); b.plate.rotateZ(-0.09); b.plate.visible = true; return;
     }
-    // 3D 모델이 렌즈 바로 앞까지 와서 고개를 꺾고 들여다본다: 얼굴(머리 뼈 조금 위·앞)이 화면 가운데에 오게 놓는다
-    gh.position.set(0, 0, 0); gh.rotation.set(0, Math.atan2(-fwd.x, -fwd.z), 0);
-    const t0 = gh.userData.pose.tilt; gh.userData.pose.tilt = -0.25; posture(gh, 4); gh.userData.pose.tilt = t0;
-    b.scareLight.intensity = 0.45;
+    // 3D 모델이 렌즈로 달려든다(세 장면): 조금 떨어져 고개를 숙인 채 → 고개를 들며 다가오고 → 고개를 옆으로 꺾고 렌즈에 얼굴을 바짝 댄다
+    const st = Math.max(0, Math.min(2, an.st ?? 2)), S = SCARE[st];
+    const right = new T.Vector3(1, 0, 0).applyQuaternion(b.cam.quaternion);
+    gh.position.set(0, 0, 0); gh.rotation.set(0, Math.atan2(-fwd.x, -fwd.z), 0); gh.quaternion.normalize();
+    const t0 = gh.userData.pose.tilt; gh.userData.pose.tilt = S.tilt; posture(gh, 4); gh.userData.pose.tilt = t0;
     const P = gh.userData.pose, hp = new T.Vector3(), hq = new T.Quaternion();
     P.B('head').getWorldPosition(hp); P.B('head').getWorldQuaternion(hq);
     const face = hp.clone().add(new T.Vector3(0, FACE_UP, FACE_FWD).applyQuaternion(hq));
-    const target = cam.clone().addScaledVector(fwd, FACE_D).addScaledVector(up, -0.01);
-    gh.position.copy(target.sub(face)); gh.visible = true;
+    const target = cam.clone().addScaledVector(fwd, S.d).addScaledVector(up, S.up).addScaledVector(right, S.side);
+    gh.position.copy(target.clone().sub(face));
+    // 고개(몸 전체)를 렌즈 축 둘레로 꺾는다: 얼굴 자리는 그대로
+    const qr = new T.Quaternion().setFromAxisAngle(fwd, S.roll);
+    gh.position.sub(target).applyQuaternion(qr).add(target); gh.quaternion.premultiply(qr);
+    gh.visible = true;
+    // 렌즈 옆 적외선 조명: 가까운 얼굴만 하얗게 뜨고 둘레는 금방 어두워진다
+    b.scareLight.position.copy(cam).addScaledVector(up, -0.07).addScaledVector(right, 0.05);
+    b.scareLight.intensity = S.light; b.scareLight.distance = 1.6; b.faceDim = S.dim;
     return;
   } else {
     const [x, z] = room.behind || room.figures[0].to;
@@ -263,28 +278,31 @@ export function ghostHand() {
   // 손목: 손가락 자국처럼 거뭇한 멍과 깊게 파인 줄 자국
   for (let i = 0; i < 6; i++) { const px = wxc + (rn() - 0.5) * 120, py = Hd * (0.86 + rn() * 0.1), rad = 18 + rn() * 22; q.save(); q.translate(px, py); q.scale(1, 0.55); const gr = q.createRadialGradient(0, 0, 0, 0, 0, rad); gr.addColorStop(0, 'rgba(30,22,30,.55)'); gr.addColorStop(1, 'rgba(30,22,30,0)'); q.fillStyle = gr; q.fillRect(-rad, -rad, rad * 2, rad * 2); q.restore(); }
   // 손바닥을 비스듬히 가로지르는 깊게 베인 상처, 가운데를 꿰뚫은 구멍
-  const gash = path(cx - 105, cy - 50, cx + 95, cy + 25, 22, 10).map(([x, y], i, A) => [x, y - Math.sin(i / (A.length - 1) * Math.PI) * 18]); jagLine(gash, 18, 8);
-  jagLine(path(cx - 60, cy + 40, cx + 30, cy + 70, 8, 5), 10, 4);
-  { const gr = q.createRadialGradient(cx + 8, cy - 2, 0, cx + 8, cy - 2, 26); gr.addColorStop(0, 'rgba(4,0,0,1)'); gr.addColorStop(0.45, 'rgba(40,6,5,.95)'); gr.addColorStop(0.75, 'rgba(110,30,24,.6)'); gr.addColorStop(1, 'rgba(110,30,24,0)'); q.fillStyle = gr; q.beginPath(); q.arc(cx + 8, cy - 2, 26, 0, Math.PI * 2); q.fill(); }
+  const gash = path(cx - 95, cy - 75, cx + 70, cy + 70, 22, 9).map(([x, y], i, A) => [x + Math.sin(i / (A.length - 1) * Math.PI) * 14, y]); jagLine(gash, 17, 7);
+  jagLine(path(cx + 40, cy - 60, cx + 75, cy - 20, 6, 4), 8, 3);
+  const HX = cx - 40, HY = cy + 50;
+  { const gr = q.createRadialGradient(HX, HY, 0, HX, HY, 22); gr.addColorStop(0, 'rgba(4,0,0,1)'); gr.addColorStop(0.45, 'rgba(40,6,5,.95)'); gr.addColorStop(0.75, 'rgba(110,30,24,.6)'); gr.addColorStop(1, 'rgba(110,30,24,0)'); q.fillStyle = gr; q.beginPath(); q.arc(HX, HY, 22, 0, Math.PI * 2); q.fill(); }
   // 손가락: 손톱이 뜯겨 검붉게 엉긴 손끝, 마디를 가로지른 긁힌 자국
   for (const [tx, ty] of tips) { q.fillStyle = 'rgba(30,5,4,.95)'; q.beginPath(); q.ellipse(tx, ty + 14, 11, 16, 0, 0, Math.PI * 2); q.fill(); q.fillStyle = 'rgba(100,24,20,.5)'; q.beginPath(); q.ellipse(tx, ty + 26, 14, 10, 0, 0, Math.PI * 2); q.fill(); }
-  for (let i = 0; i < 10; i++) { const px = cx + (rn() - 0.5) * 260, py = Hd * (0.2 + rn() * 0.35); q.strokeStyle = 'rgba(90,22,18,.7)'; q.lineWidth = 1.5 + rn() * 2; q.beginPath(); q.moveTo(px, py); q.lineTo(px + 20 + rn() * 30, py + (rn() - 0.3) * 18); q.stroke(); }
+  for (let i = 0; i < 4; i++) { const px = cx - 120 + rn() * 200, py = Hd * (0.25 + rn() * 0.25), L = 60 + rn() * 60; q.strokeStyle = 'rgba(96,26,20,.55)'; q.lineWidth = 1.2 + rn() * 1.5; q.beginPath(); q.moveTo(px, py); q.quadraticCurveTo(px + L * 0.5, py + L * 0.25 + (rn() - 0.5) * 10, px + L, py + L * 0.55); q.stroke(); }
   // 상처에서 흘러내린 피
-  for (const [gx, gy] of [gash[4], gash[9], gash[15], gash[19], [cx + 8, cy + 12], [cx + 15, cy + 14]]) {
-    let px = gx + (rn() - 0.5) * 6, py = gy + 4; const len = 20 + rn() * rn() * 200; q.strokeStyle = `rgba(${40 + rn() * 15},${8 + rn() * 4},${6 + rn() * 4},.92)`; q.lineWidth = 5 + rn() * 7; q.lineCap = 'round'; q.beginPath(); q.moveTo(px, py);
-    let dx = (rn() - 0.5) * 1.5; for (let y = 0; y < len; y += 6) { dx += (rn() - 0.5) * 0.9; px += dx; py += 6; q.lineTo(px, py); q.lineWidth *= 0.985; } q.stroke();
+  for (const [[gx, gy], len0] of [[gash[20], 140], [gash[11], 40], [[HX, HY + 12], 90]]) {
+    let px = gx + (rn() - 0.5) * 6, py = gy + 4; const len = len0 * (0.8 + rn() * 0.4); q.strokeStyle = `rgba(${40 + rn() * 15},${8 + rn() * 4},${6 + rn() * 4},.92)`; q.lineWidth = 5 + rn() * 7; q.lineCap = 'round'; q.beginPath(); q.moveTo(px, py);
+    q.lineWidth = 3 + rn() * 4; let dx = (rn() - 0.5) * 3; for (let y = 0; y < len; y += 6) { dx = dx * 0.85 + (rn() - 0.5) * 2.4; px += dx; py += 6; q.lineTo(px, py); } q.stroke();
     q.fillStyle = q.strokeStyle; q.beginPath(); q.ellipse(px, py + 3, q.lineWidth * 0.7, q.lineWidth, 0, 0, Math.PI * 2); q.fill();
   }
   // 피: 손끝에서 끌려 내려간 자국, 손바닥의 엉긴 덩어리, 손금을 따라 번진 줄
   const bc = (al) => `rgba(${36 + rn() * 12},${12 + rn() * 5},${10 + rn() * 4},${al})`;
-  for (const [tx, ty] of tips) {
-    let px = tx + (rn() - 0.5) * 6, py = ty + 6; const len = 70 + rn() * 190;
-    q.strokeStyle = bc(0.88); q.lineCap = 'round'; q.lineWidth = 12 + rn() * 9; q.beginPath(); q.moveTo(px, py);
-    for (let y = 0; y < len; y += 8) { px += (rn() - 0.5) * 3; py += 8; q.lineTo(px, py); q.lineWidth *= 0.995; } q.stroke();
-    q.fillStyle = bc(0.9); q.beginPath(); q.ellipse(px, py + 4, 8, 11, 0, 0, Math.PI * 2); q.fill();
-  }
+  // 손끝에서 끌려 내려간 자국은 두 손가락만: 하나는 길게 끌리고 하나는 짧게 번진다. 너비가 들쭉날쭉하고 옆으로 휜다
+  const drag = [...tips].sort((u, v) => u[1] - v[1]).slice(0, 4).filter((_, i) => i === 0 || i === 2);
+  drag.forEach(([tx, ty], i) => {
+    let px = tx + (rn() - 0.5) * 6, py = ty + 8, dx = (rn() - 0.5) * 2; const len = i ? 60 : 210;
+    for (let y = 0; y < len; y += 5) { dx += (rn() - 0.5) * 1.2; const w = (i ? 9 : 14) * (1 - y / len * 0.6) * (0.7 + 0.6 * Math.abs(Math.sin(y * 0.05 + i))); q.fillStyle = bc(0.75 + rn() * 0.15); q.beginPath(); q.ellipse(px, py, w, 4, 0, 0, Math.PI * 2); q.fill(); px += dx; py += 5; }
+    q.fillStyle = bc(0.9); q.beginPath(); q.ellipse(px, py + 4, 7, 10, 0, 0, Math.PI * 2); q.fill();
+  });
   for (let i = 0; i < 8; i++) { const px = Wd * (0.32 + rn() * 0.36), py = Hd * (0.5 + rn() * 0.28), rad = 16 + rn() * 38; q.save(); q.translate(px, py); q.rotate(rn() * 3); q.scale(1, 0.4 + rn() * 0.8); const gr = q.createRadialGradient(0, 0, 0, 0, 0, rad); gr.addColorStop(0, bc(0.85)); gr.addColorStop(0.55, bc(0.55)); gr.addColorStop(1, bc(0)); q.fillStyle = gr; q.fillRect(-rad, -rad, rad * 2, rad * 2); q.restore(); }
-  for (let i = 0; i < 6; i++) { let px = Wd * (0.36 + rn() * 0.28), py = Hd * (0.55 + rn() * 0.15); q.strokeStyle = bc(0.75); q.lineWidth = 3 + rn() * 6; q.beginPath(); q.moveTo(px, py); for (let k = 0; k < 18; k++) { px += (rn() - 0.5) * 3; py += 9; q.lineTo(px, py); } q.stroke(); }
+  // 손금을 따라 스며든 피: 곧은 줄이 아니라 손바닥 주름처럼 비스듬히 휘어진 가는 선
+  for (let i = 0; i < 2; i++) { const y0 = cy + 30 + i * 46, sk = 0.35 + i * 0.2; q.strokeStyle = bc(0.3); q.lineWidth = 1.5 + rn() * 1.5; q.beginPath(); for (let k = 0; k <= 10; k++) { const x = cx - 90 + k * 15, y = y0 + (x - cx) * sk + Math.sin(k * 0.7 + i) * 7 + (rn() - 0.5) * 3; k ? q.lineTo(x, y) : q.moveTo(x, y); } q.stroke(); }
   q.globalCompositeOperation = 'source-over';
   // 초점 밖: 뿌옇게 흐리고, 렌즈에 가까운 밝은 살이 번져 빛난다
   const out = document.createElement('canvas'); out.width = Wd; out.height = Hd; const o = out.getContext('2d');
