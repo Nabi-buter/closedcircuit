@@ -140,7 +140,7 @@ export function ghostPortrait() {
 }
 // 렌즈에 '쾅' 하고 붙는 손(3D 모델의 오른손 손바닥): 렌즈 쪽 적외선 조명에 하얗게 뜨고, 초점이 안 맞아 뿌옇다.
 // 손끝에서 아래로 끌린 피, 손바닥에 엉긴 피. 한 번만 만들어 두고, 모델이 없으면 null(그림 손을 쓴다)
-let handC;
+let handC; const SIDE = 1;
 export function ghostHand() {
   if (handC !== undefined) return handC;
   handC = null;
@@ -152,9 +152,9 @@ export function ghostHand() {
   const hp = new T.Vector3(), hq = new T.Quaternion(); hb.getWorldPosition(hp); hb.getWorldQuaternion(hq);
   const c = hp.clone().add(new T.Vector3(0, 0.07, 0).applyQuaternion(hq));   // 손바닥 가운데
   const cam = new T.PerspectiveCamera(46, Wd / Hd, 0.01, 0.37); // 뒤쪽(반대 손·허벅지)은 잘라 낸다
-  cam.position.copy(c).add(new T.Vector3(-1, 0, 0).applyQuaternion(hq).multiplyScalar(0.3));   // 손바닥 쪽(몸 안쪽)
+  cam.position.copy(c).add(new T.Vector3(SIDE, 0, 0).applyQuaternion(hq).multiplyScalar(0.3));   // 손바닥 쪽
   cam.up.copy(new T.Vector3(0, 1, 0).applyQuaternion(hq)); cam.lookAt(c);           // 손가락이 위로
-  const L = new T.PointLight(0xffffff, 0.55, 2, 2); L.position.copy(cam.position); sc.add(L);
+  const L = new T.PointLight(0xffffff, 0.42, 2, 2); L.position.copy(cam.position); sc.add(L);
   const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setSize(Wd, Hd, false); r.setClearColor(0x000000, 0); r.toneMapping = T.ACESFilmicToneMapping; r.outputColorSpace = T.SRGBColorSpace;
   r.render(sc, cam);
@@ -171,6 +171,33 @@ export function ghostHand() {
   // 유리에 눌린 손바닥·손끝은 더 하얗게 뜬다
   const pad = (px, py, rx, ry, al) => { q.save(); q.translate(px, py); q.scale(1, ry / rx); const gr = q.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(240,242,232,${al})`); gr.addColorStop(1, 'rgba(240,242,232,0)'); q.fillStyle = gr; q.fillRect(-rx, -rx, rx * 2, rx * 2); q.restore(); };
   pad(Wd * 0.5, Hd * 0.62, 150, 110, 0.45); for (const [tx, ty] of tips) pad(tx, ty + 22, 26, 36, 0.6);
+  // 손바닥 가운데와 손목 위치(불투명한 칸에서 찾는다)
+  let sx = 0, sy = 0, sn = 0, wx = 0, wn = 0;
+  for (let y = Hd * 0.42 | 0; y < Hd * 0.72; y += 3) for (let x = 0; x < Wd; x += 3) if (a[(y * Wd + x) * 4 + 3] > 200) { sx += x; sy += y; sn++; }
+  for (let x = 0; x < Wd; x += 2) if (a[((Hd * 0.9 | 0) * Wd + x) * 4 + 3] > 200) { wx += x; wn++; }
+  const cx = sn ? sx / sn : Wd / 2, cy = sn ? sy / sn : Hd * 0.6, wxc = wn ? wx / wn : Wd / 2;
+  const jagLine = (pts, w1, w2) => { // 벌어진 상처: 벌겋게 헌 가장자리, 검붉게 파인 가운데
+    for (const [col, w] of [['rgba(118,34,28,.55)', w1], ['rgba(58,10,8,.95)', w2], ['rgba(10,2,2,1)', w2 * 0.4]]) {
+      q.strokeStyle = col; q.lineWidth = w; q.lineCap = 'round'; q.lineJoin = 'round'; q.beginPath(); pts.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.stroke();
+    }
+  };
+  const path = (x0, y0, x1, y1, n, amp) => { const p = []; for (let i = 0; i <= n; i++) { const t = i / n; p.push([x0 + (x1 - x0) * t + (rn() - 0.5) * amp, y0 + (y1 - y0) * t + (rn() - 0.5) * amp]); } return p; };
+  q.globalCompositeOperation = 'source-atop';
+  // 손목: 손가락 자국처럼 거뭇한 멍과 깊게 파인 줄 자국
+  for (let i = 0; i < 6; i++) { const px = wxc + (rn() - 0.5) * 120, py = Hd * (0.86 + rn() * 0.1), rad = 18 + rn() * 22; q.save(); q.translate(px, py); q.scale(1, 0.55); const gr = q.createRadialGradient(0, 0, 0, 0, 0, rad); gr.addColorStop(0, 'rgba(30,22,30,.55)'); gr.addColorStop(1, 'rgba(30,22,30,0)'); q.fillStyle = gr; q.fillRect(-rad, -rad, rad * 2, rad * 2); q.restore(); }
+  // 손바닥을 비스듬히 가로지르는 깊게 베인 상처, 가운데를 꿰뚫은 구멍
+  const gash = path(cx - 105, cy - 50, cx + 95, cy + 25, 22, 10).map(([x, y], i, A) => [x, y - Math.sin(i / (A.length - 1) * Math.PI) * 18]); jagLine(gash, 18, 8);
+  jagLine(path(cx - 60, cy + 40, cx + 30, cy + 70, 8, 5), 10, 4);
+  { const gr = q.createRadialGradient(cx + 8, cy - 2, 0, cx + 8, cy - 2, 26); gr.addColorStop(0, 'rgba(4,0,0,1)'); gr.addColorStop(0.45, 'rgba(40,6,5,.95)'); gr.addColorStop(0.75, 'rgba(110,30,24,.6)'); gr.addColorStop(1, 'rgba(110,30,24,0)'); q.fillStyle = gr; q.beginPath(); q.arc(cx + 8, cy - 2, 26, 0, Math.PI * 2); q.fill(); }
+  // 손가락: 손톱이 뜯겨 검붉게 엉긴 손끝, 마디를 가로지른 긁힌 자국
+  for (const [tx, ty] of tips) { q.fillStyle = 'rgba(30,5,4,.95)'; q.beginPath(); q.ellipse(tx, ty + 14, 11, 16, 0, 0, Math.PI * 2); q.fill(); q.fillStyle = 'rgba(100,24,20,.5)'; q.beginPath(); q.ellipse(tx, ty + 26, 14, 10, 0, 0, Math.PI * 2); q.fill(); }
+  for (let i = 0; i < 10; i++) { const px = cx + (rn() - 0.5) * 260, py = Hd * (0.2 + rn() * 0.35); q.strokeStyle = 'rgba(90,22,18,.7)'; q.lineWidth = 1.5 + rn() * 2; q.beginPath(); q.moveTo(px, py); q.lineTo(px + 20 + rn() * 30, py + (rn() - 0.3) * 18); q.stroke(); }
+  // 상처에서 흘러내린 피
+  for (const [gx, gy] of [gash[4], gash[9], gash[15], gash[19], [cx + 8, cy + 12], [cx + 15, cy + 14]]) {
+    let px = gx + (rn() - 0.5) * 6, py = gy + 4; const len = 20 + rn() * rn() * 200; q.strokeStyle = `rgba(${40 + rn() * 15},${8 + rn() * 4},${6 + rn() * 4},.92)`; q.lineWidth = 5 + rn() * 7; q.lineCap = 'round'; q.beginPath(); q.moveTo(px, py);
+    let dx = (rn() - 0.5) * 1.5; for (let y = 0; y < len; y += 6) { dx += (rn() - 0.5) * 0.9; px += dx; py += 6; q.lineTo(px, py); q.lineWidth *= 0.985; } q.stroke();
+    q.fillStyle = q.strokeStyle; q.beginPath(); q.ellipse(px, py + 3, q.lineWidth * 0.7, q.lineWidth, 0, 0, Math.PI * 2); q.fill();
+  }
   // 피: 손끝에서 끌려 내려간 자국, 손바닥의 엉긴 덩어리, 손금을 따라 번진 줄
   const bc = (al) => `rgba(${36 + rn() * 12},${12 + rn() * 5},${10 + rn() * 4},${al})`;
   for (const [tx, ty] of tips) {
