@@ -110,7 +110,8 @@ function startNight(n) {
   $('#brief-date').textContent = `${cfg.date} · ${cfg.name}`;
   $('#brief-title').textContent = cfg.brief.title;
   reveal($('#brief-text'), cfg.brief.lines);
-  mode = 'brief'; show('s-brief');
+  mode = 'brief'; show('s-brief'); $('#ref-big').hidden = true;
+  document.querySelectorAll('.refs .ref').forEach((b) => b.classList.remove('on'));
   const go = $('#btn-go'), first = !ready, t0 = performance.now();
   go.disabled = true; go.textContent = '카메라 연결 중…';
   if (!first) { $('#boot-line').textContent = '카메라 연결 확인'; $('#boot-sub').textContent = '이상 없음… 아마도.'; }
@@ -122,6 +123,7 @@ function startNight(n) {
       $('#boot-line').textContent = '모든 카메라 연결 완료';
       if (!first) $('#boot-sub').textContent = '';
       go.disabled = false; go.textContent = '근무 시작'; go.focus();
+      drawRefs();
     }, wait);
   });
 }
@@ -136,6 +138,39 @@ function briefFrame(dt) {
   }
 }
 $('#btn-go').addEventListener('click', begin);
+
+// 근무 시작 전 참고용: 각 카메라(감시실 제외)의 정상 화면
+let refsDone = false;
+function buildRefs() {
+  const L = $('#refs-l'), Rr = $('#refs-r');
+  L.innerHTML = '<p class="refs-head">정상 화면 기록</p>'; Rr.innerHTML = '<p class="refs-head">&nbsp;</p>';
+  [0, 1, 2, 3, 4, 5].forEach((ri, k) => {
+    const r = ROOMS[ri], b = document.createElement('button');
+    b.type = 'button'; b.className = 'ref'; b.dataset.ri = ri;
+    b.innerHTML = `<canvas width="320" height="180" aria-hidden="true"></canvas><span><b>${r.cam}</b>${r.name}</span>`;
+    b.setAttribute('aria-label', `${r.cam} ${r.name} 정상 화면 크게 보기`);
+    (k < 3 ? L : Rr).appendChild(b);
+  });
+}
+function drawRefs() {
+  if (!refsDone) {
+    refsDone = true;
+    document.querySelectorAll('.refs .ref').forEach((b) => { b.querySelector('canvas').getContext('2d').drawImage(feed.bake(ROOMS[+b.dataset.ri], null, false), 0, 0, 320, 180); });
+  }
+  document.querySelectorAll('.refs .ref').forEach((b, i) => setTimeout(() => b.classList.add('on'), 120 * i));
+}
+buildRefs();
+document.querySelector('#s-brief').addEventListener('click', (e) => {
+  const big = $('#ref-big'), b = e.target.closest('.ref');
+  if (b) {
+    const r = ROOMS[+b.dataset.ri];
+    big.querySelector('canvas').getContext('2d').drawImage(feed.bake(r, null, false), 0, 0, 640, 360);
+    big.querySelector('figcaption').textContent = `${r.cam} ${r.name} · 정상 상태`;
+    big.hidden = false; return;
+  }
+  if (e.target.closest('#ref-big')) big.hidden = true;
+});
+window.addEventListener('keydown', (e) => { if (!$('#ref-big').hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { $('#ref-big').hidden = true; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // ───────── 근무
 const hooks = {

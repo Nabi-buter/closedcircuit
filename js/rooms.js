@@ -131,7 +131,7 @@ const lobby = {
   ],
   extras: [
     { id: 'doll', make: (root) => doll(root, 3.95, 0.45, -4.55, -PI / 2 + 0.3, 1.15) },
-    { id: 'balloon', make: (root, R) => balloon(R, root, 0.3, 1.75, -6.3) },
+    { id: 'balloon', make: (root, R) => balloon(R, root, 1.35, 2.15, -6.1, 1.4) },
     { id: 'shoes', make: (root) => shoes(root, 0.45, -3.4, 0.1) },
   ],
   figures: [
@@ -276,7 +276,7 @@ const office = {
       const face = ctex(256, 160, (c, w, h) => { c.fillStyle = '#d8dcd6'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.fillText('거기 있는 거 알아', w / 2, h / 2 + 10); });
       return monitor(R, root, 1.45, 0.74, -5.05, -0.05, alt ? { on: true, map: face, color: 0xffffff, ei: 0.9 } : {});
     } },
-    { id: 'mug', miss: true, make: (root) => { const g = mug(root, -1.3, 0.74, -4.15, 0xd8d2c4); g.scale.setScalar(1.4); return g; } },
+    { id: 'mug', miss: true, make: (root) => { const g = mug(root, -1.25, 0.74, -4.0, 0xe6e1d4); g.scale.setScalar(2.1); return g; } },
     { id: 'chair', alt: true, make: (root, R, alt) => (alt ? chair(root, 0.4, -2.4, 0.5) : chair(root, -2.15, -3.75, PI - 0.15)) },
     { id: 'drawer', alt: true, make(root, R, alt) {
       const g = grp(root, 4.22, 0, -6.2, -PI / 2), m = M('cab', { color: 0x7b7f7c, rough: 0.45, metal: 0.4, tex: 'metal', bump: 0.15 });

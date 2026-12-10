@@ -19,7 +19,7 @@ function materials(src) {
     eye: M('g4eye', { color: 0x010000, rough: 0.1, metal: 0.05 }), // 젖은 새까만 눈알(빛은 작게 한 점)
     teeth: get('teeth'), mouth: M('g4mouth', { color: 0x140404, rough: 0.5 }),
     blood: M('g4blood', { color: 0x1a0504, rough: 0.2 }),
-    glint: M('g4glint', { color: 0x000000, emissive: 0xf2f6ee, ei: 0.9 }),
+    glint: M('g4glint', { color: 0x000000, emissive: 0xf2f6ee, ei: 0.55 }),
   };
   return mats;
 }

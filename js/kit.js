@@ -906,8 +906,9 @@ export function doll(parent, x, y, z, ry = 0, s = 1) { // 앉은 인형
   for (const k of [-1, 1]) ball(g, MAT.black, 0.009, k * 0.026, 0.305, 0.07);
   return g;
 }
-export function balloon(R, parent, x, y, z) {
+export function balloon(R, parent, x, y, z, k = 1) {
   const g = grp(parent, x, y, z), m = M('balloon', { color: 0x9a1a16, rough: 0.25 });
+  g.scale.setScalar(k);
   ball(g, m, 0.15, 0, 0, 0, 1, 1.15, 1, 20);
   cyl(g, m, 0.008, 0.02, 0.03, 0, -0.2, 0, 8);
   rod(g, M('string', { color: 0xbbbbbb, rough: 1 }), 0.002, [0, -0.2, 0], [0.04, -1.2, 0.02], 4);
