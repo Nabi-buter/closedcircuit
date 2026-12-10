@@ -644,9 +644,9 @@ const parking = {
   ],
 };
 
-// ───────────────────────── CAM 07 감시실 (당신이 있는 방, 셋째 밤 2시 이후에만 나타남)
+// ───────────────────────── CAM 00 감시실 (당신이 있는 방, 셋째 밤 2시 이후에만 나타남)
 const security = {
-  id: 'security', cam: 'CAM 07', name: '감시실', lights: [1], fog: 0.04, env: 0.07, exposure: 1.3,
+  id: 'security', cam: 'CAM 00', name: '감시실', lights: [1], fog: 0.04, env: 0.07, exposure: 1.3,
   view: { pos: [1.55, 2.32, 0.25], look: [-0.35, 0.8, -3.8], fov: 62 },
   glimpse: [0.3, -2.35], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
@@ -706,7 +706,7 @@ function woodChair(root, x, z, ry = 0, tip = false) {
   return g;
 }
 
-// ───────────────────────── CAM 08 1F 화장실
+// ───────────────────────── CAM 07 1F 화장실
 // 오른쪽 위 구석에서 칸막이 세 칸을 내려다본다. 왼쪽 벽은 세면대와 거울, 오른쪽 벽(돌려 봐야 보인다)은 소변기
 const RT = { tile: () => M('rtile', { color: 0xb4b4aa, rough: 0.3, tex: 'tile', bump: 0.25 }), part: () => M('stallp', { color: 0x5f6e68, rough: 0.42 }) };
 function stallDoor(root, x0, open) { // 경첩은 왼쪽, 안쪽으로 열린다
@@ -717,7 +717,7 @@ function stallDoor(root, x0, open) { // 경첩은 왼쪽, 안쪽으로 열린다
   return g;
 }
 const restroom = {
-  id: 'restroom', cam: 'CAM 08', name: '1F 화장실', lights: [1], fog: 0.035, env: 0.12, exposure: 1.1, nm: true,
+  id: 'restroom', cam: 'CAM 07', name: '1F 화장실', lights: [1], fog: 0.035, env: 0.12, exposure: 1.1, nm: true,
   view: { pos: [1.95, 2.42, -0.3], look: [-0.6, 0.75, -5.2], fov: 62 },
   glimpse: [-1.55, -2.5],
   build(root, R) {
@@ -794,9 +794,9 @@ const restroom = {
   ],
 };
 
-// ───────────────────────── CAM 09 3F 탕비실
+// ───────────────────────── CAM 08 3F 탕비실
 const pantry = {
-  id: 'pantry', cam: 'CAM 09', name: '3F 탕비실', lights: [1], fog: 0.035, env: 0.12, exposure: 1.05, nm: true,
+  id: 'pantry', cam: 'CAM 08', name: '3F 탕비실', lights: [1], fog: 0.035, env: 0.12, exposure: 1.05, nm: true,
   view: { pos: [1.75, 2.36, -0.3], look: [-0.55, 0.8, -4.6], fov: 62 },
   glimpse: [-0.9, -3.7],
   trails: [{ from: [1.25, -3.9], to: [0.95, -0.9] }, { from: [-1.85, -3.9], to: [-1.3, -0.9] }], // 발자국(탁자 밑을 피해서)
@@ -868,9 +868,9 @@ const pantry = {
   ],
 };
 
-// ───────────────────────── CAM 10 B1 기계실
+// ───────────────────────── CAM 09 B1 기계실
 const machine = {
-  id: 'machine', cam: 'CAM 10', name: 'B1 기계실', lights: [1], fog: 0.045, env: 0.09, exposure: 1.3, nm: true,
+  id: 'machine', cam: 'CAM 09', name: 'B1 기계실', lights: [1], fog: 0.045, env: 0.09, exposure: 1.3, nm: true,
   view: { pos: [2.85, 2.9, -0.3], look: [-0.6, 0.6, -6.2], fov: 62 },
   glimpse: [0.1, -5.0],
   build(root, R) {

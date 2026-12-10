@@ -29,6 +29,9 @@ let hand = null;    // 렌즈를 내려치는 손: { cam, t }
 let smear = {};     // 카메라별 렌즈 피 얼룩: { a, x }
 let osdMsg = null;  // 화면 글씨가 잠깐 바뀐다: { text, t }
 let pending = [];   // 보고 중이면 끝날 때까지 미루는 큰 연출
+// 숫자키는 카메라 번호(CAM 0n)로 고른다: 0은 감시실(CAM 00)
+const camNo = (ri) => +ROOMS[ri].cam.replace('CAM ', '');
+const camIndex = (d) => sess ? sess.cams.findIndex((ri) => camNo(ri) === +d) : -1;
 const held = new Set(); // 누르고 있는 방향 키
 const PANK = { KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
 let panSnd = 0;
@@ -114,7 +117,7 @@ function bootStatus(i, room) {
   $('#boot-sub').textContent = `카메라 ${k} / ${total}`;
   bootRooms.push(room); bootI = bootRooms.length - 1; bootT = 0.9;
 }
-// 일반 밤은 CAM 01~07, 나이트메어는 CAM 08~10까지. 처음 필요할 때 한 번씩만 준비한다
+// 일반 밤은 CAM 01~06과 감시실(CAM 00), 나이트메어는 CAM 07~09까지. 처음 필요할 때 한 번씩만 준비한다
 const loaded = new Set();
 function preloadAll(rooms) {
   const need = rooms.filter((r) => !loaded.has(r.id));
@@ -168,7 +171,7 @@ function openCheck() {
   const cfg = NIGHTS[nightN - 1];
   chk = { list: cfg.cams.filter((ri) => ROOMS[ri].id !== 'security'), i: chk?.i ?? 0 };
   chk.i = Math.min(chk.i, chk.list.length - 1);
-  $('#chk-cams').innerHTML = chk.list.map((ri, k) => `<button data-k="${k}"><kbd>${k + 1 === 10 ? 0 : k + 1}</kbd>${ROOMS[ri].cam} ${ROOMS[ri].name}</button>`).join('');
+  $('#chk-cams').innerHTML = chk.list.map((ri, k) => `<button data-k="${k}"><kbd>${camNo(ri)}</kbd>${ROOMS[ri].cam} ${ROOMS[ri].name}</button>`).join('');
   $('#chk-help').textContent = cfg.nightmare ? '← → 또는 숫자키: 카메라 바꾸기 · W A S D 또는 화면 끌기: 방향 돌리기 · Esc: 닫기' : '← → 또는 숫자키: 카메라 바꾸기 · Esc: 닫기';
   $('#ref-big').hidden = false; snd.switchCam(); chkSel(chk.i);
 }
@@ -204,7 +207,7 @@ window.addEventListener('keydown', (e) => {
   const c = e.code, digit = /^(?:Digit|Numpad)([0-9])$/.exec(c)?.[1];
   if (c === 'Escape') closeCheck();
   else if (c === 'ArrowLeft' || c === 'ArrowRight') { snd.switchCam(); chkSel(chk.i + (c === 'ArrowRight' ? 1 : -1)); }
-  else if (digit) { const k = digit === '0' ? 9 : +digit - 1; if (k < chk.list.length) { snd.switchCam(); chkSel(k); } }
+  else if (digit) { const k = chk.list.findIndex((ri) => camNo(ri) === +digit); if (k >= 0) { snd.switchCam(); chkSel(k); } }
   else if (PANK[c] && viewMode.nm) held.add(c);
   else return;
   e.preventDefault(); e.stopImmediatePropagation();
@@ -607,7 +610,7 @@ window.addEventListener('keydown', (e) => {
   const c = e.code, digit = /^Digit([0-9])$/.exec(c)?.[1] ?? /^Numpad([0-9])$/.exec(c)?.[1];
   if (PANK[c] && sess && sess.cfg.nightmare) { held.add(c); if (mode === 'play') return; }
   if (mode === 'play') {
-    if (digit) select(digit === '0' ? 9 : +digit - 1);
+    if (digit) select(camIndex(digit));
     else if (c === 'ArrowRight') select((sess.cur + 1) % sess.cams.length);
     else if (c === 'ArrowLeft') select((sess.cur - 1 + sess.cams.length) % sess.cams.length);
     else if (c === 'KeyR' || c === 'Space') { e.preventDefault(); openReport(); }
