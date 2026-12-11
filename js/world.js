@@ -162,6 +162,10 @@ function footprints(b, room, f) {
 }
 const _h = {}, _t = {};
 function tint(g, col) {
+  // 물건 전체가 어두우면(검은 휴지통 등) 어두운 부분도 색을 바꾼다. 밝은 부분이 있을 때만 바퀴·틈 같은 어두운 곳을 그대로 둔다
+  let maxL = 0;
+  if (col) g.traverse((m) => { if (m.isMesh && !Array.isArray(m.material) && m.material.color) { (m.userData.m0 || m.material).color.getHSL(_h); maxL = Math.max(maxL, _h.l); } });
+  const darkCut = maxL > 0.15 ? 0.05 : -1;
   g.traverse((m) => {
     if (!m.isMesh || Array.isArray(m.material)) return;
     const u = m.userData;
@@ -173,7 +177,7 @@ function tint(g, col) {
       u.mt = m0.clone(); u.mtc = col;
       const t = new T.Color(col); t.getHSL(_t); m0.color.getHSL(_h);
       // 아주 어두운 부분(바퀴·틈)은 그대로 두고, 나머지는 밝기를 거의 유지한 채 색만 바꾼다
-      if (_h.l > 0.05) u.mt.color.setHSL(_t.h, Math.max(0.55, _t.s * 0.9), Math.min(0.6, Math.max(_h.l * 0.85, 0.2)));
+      if (_h.l > darkCut) u.mt.color.setHSL(_t.h, Math.max(0.6, _t.s * 0.9), Math.min(0.6, Math.max(_h.l * 0.85, 0.22)));
     }
     m.material = u.mt;
   });

@@ -135,7 +135,7 @@ const lobby = {
     } },
     { id: 'clock', miss: true, make: (root) => clock(root, 2.6, 2.4, -11, 0, 0.22) },
     { id: 'plant', miss: true, alt: true, tint: 0xa02a2a, make: (root, R, alt) => (alt ? plant(root, 1.2, -6.2, 1.15) : plant(root, 3.85, -9.9, 1.25)) },
-    { id: 'bin', alt: true, tint: 0x2a8a4a, make: (root, R, alt) => bin(root, -2.05, -5.4, alt) },
+    { id: 'bin', alt: true, make: (root, R, alt) => bin(root, -2.05, -5.4, alt) },
     { id: 'umbrella', miss: true, tint: 0xc0a020, make(root) {
       const g = grp(root, 1.85, 0, -10.55);
       lathe(g, MAT.dsteel, [[0, 0], [0.13, 0], [0.13, 0.5], [0.125, 0.5], [0.125, 0.01], [0, 0.01]], 0, 0, 0, 20);
@@ -222,7 +222,7 @@ const corridor = {
       }
       return g;
     } },
-    { id: 'can', alt: true, tint: 0xb03030, make: (root, R, alt) => (alt ? bin(root, 0.1, -4.3) : bin(root, -0.95, -12.3)) },
+    { id: 'can', alt: true, make: (root, R, alt) => (alt ? bin(root, 0.1, -4.3) : bin(root, -0.95, -12.3)) },
     { id: 'board', miss: true, make(root) {
       return sign(root, 1.0, 0.7, 260, (c, w, h) => {
         c.fillStyle = '#6a4a2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#9a7650'; c.fillRect(10, 10, w - 20, h - 20);
@@ -231,7 +231,7 @@ const corridor = {
     } },
   ],
   extras: [
-    { id: 'box', nm: true, make: (root) => cardboard(root, 0.85, 0, -1.0, 0.45, 0.35, 0.4, 0.3, 1) },
+    { id: 'box', nm: true, make: (root) => cardboard(root, 0.7, 0, -3.3, 0.45, 0.35, 0.4, 0.3, 1) },
     { id: 'suitcase', make: (root) => suitcase(root, 0.2, -11.2, 0.35) },
     { id: 'doll', make: (root) => doll(root, 0.95, 0, -10.0, -PI / 2, 1.1) },
     { id: 'shoes', make: (root) => shoes(root, -0.1, -6.2, 0) },
@@ -352,9 +352,9 @@ const office = {
     } },
   ],
   extras: [
-    { id: 'bag', nm: true, make: (root) => suitcase(root, -0.6, 0.15, 0.4) },
+    { id: 'bag', nm: true, make: (root) => suitcase(root, 0.9, -1.7, 0.4) },
     { id: 'doll', make: (root) => doll(root, 2.45, 0.74, -4.7, -0.15, 1.0) },
-    { id: 'balloon', make: (root, R) => balloon(R, root, 0.1, 1.6, -5.6) },
+    { id: 'balloon', make: (root, R) => balloon(R, root, 1.1, 1.55, -2.9) },
     { id: 'chair2', make: (root) => chair(root, 0.35, -3.0, 0.15) },
   ],
   figures: [
@@ -412,7 +412,7 @@ const storage = {
       return g;
     } },
     { id: 'crates', alt: true, miss: true, nm: true, tint: 0xc02a2a, make(root, R, alt) {
-      const g = alt ? grp(root, -1.0, 0, -1.2, 0.7) : grp(root, -2.45, 0, -0.6, 0.1), m = M('crate', { color: 0x2a5a9a, rough: 0.5 });
+      const g = alt ? grp(root, -1.0, 0, -1.9, 0.7) : grp(root, -2.35, 0, -1.7, 0.1), m = M('crate', { color: 0x2a5a9a, rough: 0.5 });
       for (let i = 0; i < (alt ? 1 : 3); i++) { box(g, m, 0.5, 0.3, 0.38, 0, i * 0.3, 0, { r: 0.01 }); box(g, MAT.black, 0.14, 0.05, 0.005, 0, i * 0.3 + 0.2, 0.192); }
       return g;
     } },
@@ -776,7 +776,7 @@ const restroom = {
     } },
     { id: 'chart', miss: true, make: (root) => sign(root, 0.3, 0.42, 300, (c, w, h) => { c.fillStyle = '#e4e0d0'; c.fillRect(0, 0, w, h); txt(c, '청소 점검표', w / 2, 22, 17, '#111'); c.strokeStyle = '#555'; c.lineWidth = 1.5; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(10, 44 + i * 14); c.lineTo(w - 10, 44 + i * 14); c.stroke(); } scribble(c, 14, 52, w * 0.6, 6, '#333', 14); }, 1.2, 1.5, -5.99) },
     { id: 'door', size: false, alt: true, nm: true, make: (root, R, alt) => (alt ? door(R, root, -2.5, 0, -0.15, PI / 2, { open: 0.7, label: (c, w, h) => { c.fillStyle = '#c9c4b2'; c.fillRect(0, 0, w, h); txt(c, '화장실', w / 2, h / 2 + 2, h * 0.5, '#2a2a26'); } }) : grp(root)) },
-    { id: 'roll', miss: true, nm: true, tint: 0xd04040, make(root) { const g = grp(root, 2.2, 0, -3.0); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0, 0, 0, 14); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0.02, 0.1, 0.01, 14); return g; } },
+    { id: 'roll', miss: true, nm: true, tint: 0xd04040, make(root) { const g = grp(root, 1.5, 0, -2.7); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0, 0, 0, 14); cyl(g, MAT.paper, 0.06, 0.06, 0.1, 0.02, 0.1, 0.01, 14); return g; } },
   ],
   extras: [
     { id: 'feet', make(root) { // 첫째 칸 문 아래로 보이는 발
@@ -860,7 +860,7 @@ const pantry = {
     { id: 'knife', make(root) { const g = grp(root, -0.25, 0.755, -2.45, 0.7); box(g, M('blade', { color: 0xb8bcbc, rough: 0.2, metal: 0.9 }), 0.035, 0.004, 0.2, 0, 0, 0.1); box(g, MAT.black, 0.03, 0.02, 0.11, 0, 0, -0.05, { r: 0.008 }); return g; } },
     { id: 'doll', make: (root) => doll(root, -0.6, 0.75, -2.7, 0.4, 1.0) },
     { id: 'balloon', make: (root, R) => balloon(R, root, -1.4, 1.5, -3.6, 1.2) },
-    { id: 'shoes', nm: true, make: (root) => shoes(root, 1.85, -0.75, -PI / 2 - 0.2) },
+    { id: 'shoes', nm: true, make: (root) => shoes(root, 1.15, -2.3, -PI / 2 - 0.2) },
   ],
   figures: [
     { from: [-1.6, -4.0], to: [0.6, -1.3] },
@@ -932,7 +932,6 @@ const machine = {
       return g;
     } },
     { id: 'helmet', miss: true, tint: 0xd8d8d8, make(root) { const g = grp(root, 0.35, 0.12, -4.4); g.position.y = 0.6; ball(g, M('helmet', { color: 0xd6b21a, rough: 0.35 }), 0.13, 0, 0, 0, 1, 0.75, 1.1, 18); cyl(g, M('helmet', { color: 0xd6b21a, rough: 0.35 }), 0.17, 0.17, 0.01, 0, -0.01, 0.02, 18); return g; } },
-    { id: 'bench', alt: true, nm: true, tint: 0x40a060, make(root, R, alt) { const g = alt ? grp(root, -3.1, 0.9, -1.9, 1.2) : grp(root, -3.15, 0.9, -1.4, 0.3); box(g, M('vise', { color: 0x2a5a8a, rough: 0.4, metal: 0.4 }), 0.18, 0.12, 0.12, 0, 0, 0, { r: 0.01 }); rod(g, MAT.steel, 0.008, [0, 0.07, 0.06], [0, 0.07, 0.2]); return g; } },
     { id: 'gloves', miss: true, nm: true, tint: 0xc04040, make(root) { const g = grp(root, -3.05, 0.9, -2.05, 0.4); for (const k of [-1, 1]) box(g, M('glove', { color: 0xd8c27a, rough: 0.9, tex: 'fabric', bump: 0.6 }), 0.1, 0.02, 0.2, k * 0.06, 0, k * 0.03, { r: 0.01, ry: k * 0.3 }); return g; } },
   ],
   extras: [
