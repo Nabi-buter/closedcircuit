@@ -67,7 +67,7 @@ export class Session {
       if (!this.intr) {
         this.intrT -= dts;
         if (this.intrT <= 0) { // 감시실에 다른 이상이 있으면 조금 뒤로 미룬다(문 이상과 겹치지 않게)
-          if (this.anoms.has(SEC)) this.intrT = 6;
+          if (this.anoms.has(SEC) || (this.hooks.secBusy && this.hooks.secBusy())) this.intrT = 6; // 감시실 연출과 겹치지 않게
           else { this.intr = { p: 0, mid: false }; this.hooks.intrude && this.hooks.intrude('start'); }
         }
       } else {

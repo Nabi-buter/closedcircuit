@@ -100,7 +100,7 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
     }
   }
   if (glimpse === 'self' && b.self) { b.self.visible = true; const y = b.objs.get('you'); if (y) y[0].visible = false; }
-  else if (glimpse && room.glimpse) { // 지정된 자리에 서서 카메라를 올려다본다('near'면 카메라 바로 앞에)
+  else if (glimpse && room.glimpse && !(an && an.kind === 'intrude')) { // 침입 중인 감시실은 그 모습이 이미 그것이다 // 지정된 자리에 서서 카메라를 올려다본다('near'면 카메라 바로 앞에)
     let [x, z] = room.glimpse; const g = b.ghost;
     if (glimpse === 'near') {
       const f = new T.Vector3(); b.cam.getWorldDirection(f); f.y = 0; f.normalize();

@@ -252,6 +252,8 @@ const hooks = {
     if (e.ghost === 'blackout' || e.ghost === 'hand') { pending.push(e); return; }
     if (e.ghost === 'osd') { osdMsg = { text: e.text, t: 2.8 }; snd.static(0.25, 0.1); return; }
     if (e.ghost === 'sub') { ghost = { type: 'sub', cam: sess.room, t: 0.075, show: 0, wait: 0 }; return; }
+    // 감시실 침입 중에는 감시실 연출(돌아보는 '당신', 의자 뒤의 그것)을 침입이 끝난 뒤로 미룬다
+    if ((e.ghost === 'self' || e.ghost === 'look') && (e.cam ?? 6) === SEC && sess.intr) { e.wait = true; pending.push(e); return; }
     if (e.ghost === 'self') { ghost = { type: 'self', cam: e.cam ?? 6, t: 80, show: 0, wait: 0 }; return; }
     const others = sess.cams.filter((c) => c !== sess.room && sess.anoms.get(c)?.kind !== 'figure');
     const cam = e.cam ?? (e.ghost === 'thumb' ? others[Math.floor(Math.random() * others.length)] : sess.room);
@@ -272,6 +274,7 @@ const hooks = {
     else if (st === 'mid') { snd.creak(1.8); addLog('시스템', 'CAM 00 감시실 출입문 열림 감지'); }
     else if (st === 'fail') { snd.creak(0.6); hooks.scare(SEC); addLog('시스템', '감시실 출입문 개방 상태로 방치됨'); }
   },
+  secBusy() { return !!(ghost && ghost.cam === SEC) || !!bo; },
   spawned(an) { if (an.cam !== sess.room && Math.random() < 0.6) snd.cue(an.kind); },
   sees(an) { return !viewMode.nm || inView(ROOMS[an.cam], an); },
 };
@@ -479,9 +482,10 @@ function gameFrame(dt) {
   if (dying) { dyingFrame(dt); return; }
 
   // 미뤄 둔 큰 연출 시작
-  if (pending.length && mode === 'play' && !scan && !jump && !bo && !hand) {
+  if (pending.length && mode === 'play' && !scan && !jump && !bo && !hand && !sess.intr) {
     const e = pending.shift();
-    if (e.ghost === 'blackout') { bo = { t: 0, cues: {} }; ghost = null; }
+    if (e.wait) { e.wait = false; hooks.ghost(e); }
+    else if (e.ghost === 'blackout') { bo = { t: 0, cues: {} }; ghost = null; }
     else { hand = { cam: sess.room, t: 0 }; snd.slap(); glitch = Math.max(glitch, 0.55); $('#s-game').classList.add('shake'); }
   }
   if (bo) { blackoutFrame(dt); return; }
@@ -589,7 +593,10 @@ let reflC = null;
 function reflectImage() {
   if (reflC) return reflC;
   const img = ghostPortrait() || faceImage(), c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
-  x.filter = 'blur(6px) grayscale(1) contrast(1.5) brightness(1.2)'; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); x.filter = 'none';
+  x.filter = 'blur(4px) grayscale(1) contrast(1.15) brightness(0.85)'; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); x.filter = 'none'; x.setTransform(1, 0, 0, 1, 0, 0);
+  // 유리에 비친 상은 가장자리가 어둠에 녹아든다(둥글게 흐려지는 테두리)
+  const m = x.createRadialGradient(c.width / 2, c.height * 0.52, c.width * 0.12, c.width / 2, c.height * 0.52, c.width * 0.62);
+  m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); x.globalCompositeOperation = 'destination-in'; x.fillStyle = m; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over';
   return (reflC = c);
 }
 // 정전: 깜빡임 → 모든 화면이 꺼진다 → 어둠 속 등 뒤로 다가오는 발소리, 꺼진 모니터 유리에 비친 얼굴 → 전기가 돌아오면 모든 카메라에 그것이 서 있다

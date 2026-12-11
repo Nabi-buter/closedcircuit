@@ -797,7 +797,7 @@ export function seated(parent, x, z, ry = 0, o = {}) {
   const hair = M('hair', { color: 0x111010, rough: 0.9 });
   if (o.turn) { // 몸은 그대로 앉은 채 목만 뒤로 돌아가, 새까만 눈으로 카메라를 올려다본다
     const h = grp(g, 0, 1.36, 0.01); h.rotation.set(-0.35, Math.PI, 0.32);
-    const fm = new T.MeshStandardMaterial({ map: faceMap(), roughness: 0.5, color: 0xb8b2a6, emissive: 0xffffff, emissiveMap: faceMap(), emissiveIntensity: 0.32 }); // 어둠 속에서 얼굴만 하얗게 뜬다
+    const fm = new T.MeshStandardMaterial({ map: faceMap(), roughness: 0.5, color: 0xb8b2a6, emissive: 0xffffff, emissiveMap: faceMap(), emissiveIntensity: 0.6 }); // 어둠 속에서 얼굴만 하얗게 뜬다
     mesh(h, skull(0.1), fm, 0, 0, 0).scale.set(0.92, 1.15, 1);
     const cap = mesh(h, new T.SphereGeometry(0.106, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.36), hair, 0, 0.03, -0.01); cap.scale.set(0.96, 1.1, 1);
     const nape = mesh(h, new T.SphereGeometry(0.108, 20, 14, Math.PI * 0.8, Math.PI * 1.4, 0, Math.PI * 0.7), hair, 0, 0.02, -0.01); nape.scale.set(0.96, 1.1, 1);
