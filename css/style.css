@@ -274,3 +274,7 @@ body.nightmare #chk-view { cursor: grab; touch-action: none; }
 .vols .row.vol b { width: 40px; text-align: right; font: 500 12px var(--mono, monospace); opacity: .75; }
 .vols [data-mute] { margin-top: 6px; align-self: flex-start; font-size: 13px; padding: 6px 12px; }
 .vols .row.vol.bright { margin-top: 10px; padding-top: 12px; border-top: 1px solid #2a2e28; }
+/* 하드: 마지막 밤과 나이트메어 사이(호박색) */
+.night-list button.hd { border-color: #5a4520; background: linear-gradient(90deg, #1a150c, #121512); color: #e2cfa6; }
+.night-list button.hd:hover:not(:disabled) { border-color: #b8862e; }
+.night-list button.hd span { color: #b09a70; }

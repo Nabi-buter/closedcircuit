@@ -176,6 +176,22 @@ export const NIGHTS = [
   },
 ];
 
+// 하드: 나이트메어와 같은 규칙(카메라 10대·방향 돌리기·9가지 보고·감시실 침입)이지만,
+// 이상 현상이 덜 자주·덜 미묘하게 나오고 신호 무결성이 천천히 떨어진다. 마지막 밤과 나이트메어 사이의 난이도
+{
+  const NM = NIGHTS[3];
+  NIGHTS.push({
+    ...NM, n: 5, hard: true, name: '하드', duration: 400, grace: 16, spawn: [14, 21],
+    maxActive: 7, figureLimit: 68, watchVanish: [2, 3], scareHit: 28, sizeK: [1.55, 0.55], // 크기 변화도 더 뚜렷하게
+    intrude: { first: 75, every: [65, 100], time: 15, hit: 22 },
+    integrity: { drain: 0.07, per: 0.29, restore: 11, wrong: 0.045 },
+    // 눈에 잘 띄는 변화(사라짐·옮겨짐·없던 물건·형체) 위주. 색·크기·발자국은 드물게
+    kinds: { missing: 4, moved: 3, extra: 3, color: 1.5, size: 1, trace: 1, figure: 2, light: 1, camera: 1.5 },
+    brief: { title: '야간 감시 업무 안내 — 철거 하루 전 (하드)', lines: NM.brief.lines },
+    events: NM.events.filter((e) => e.ghost !== 'sub' && !(e.ghost === 'hand' && e.at > 4)).map((e) => ({ ...e })),
+  });
+}
+
 export const NM_ENDING = [
   '06:00.',
   '철거 업체의 트럭이 정문 앞에 섰다.',

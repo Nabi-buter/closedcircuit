@@ -103,7 +103,7 @@ export class Session {
     const r = ROOMS[ri], o = {};
     const add = (kind, a) => { (o[kind] ||= []).push(a); };
     const nm = !!this.cfg.nightmare; // nm: 나이트메어에서만(카메라를 돌려야 보이는 곳)
-    r.objects.forEach((x) => { if (x.nm && !nm) return; if (x.miss) add('missing', { target: x.id }); if (x.alt) add('moved', { target: x.id }); if (x.tint && nm) add('color', { target: x.id }); if (nm && x.size !== false && (x.miss || x.alt)) add('size', { target: x.id, k: Math.random() < 0.5 ? 1.4 : 0.62 }); });
+    r.objects.forEach((x) => { if (x.nm && !nm) return; if (x.miss) add('missing', { target: x.id }); if (x.alt) add('moved', { target: x.id }); if (x.tint && nm) add('color', { target: x.id }); if (nm && x.size !== false && (x.miss || x.alt)) add('size', { target: x.id, k: Math.random() < 0.5 ? (this.cfg.sizeK ?? [1.4, 0.62])[0] : (this.cfg.sizeK ?? [1.4, 0.62])[1] }); });
     if (nm) (r.trails || r.figures).forEach((_, i) => add('trace', { target: i })); // 그것이 지나간 길을 따라 난 발자국
     r.extras.forEach((x) => { if (!x.nm || nm) add('extra', { target: x.id }); });
     r.figures.forEach((_, i) => add('figure', { target: i }));

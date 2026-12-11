@@ -82,9 +82,10 @@ function applySettings() {
 const nextNight = () => (data.cleared ? 1 : Math.min(3, data.unlocked));
 function renderTitle() {
   $('#btn-start').innerHTML = `근무 시작 <small>${NIGHTS[nextNight() - 1].name}</small>`;
-  $('#night-list').innerHTML = NIGHTS.map((n) => {
-    const rec = data.records[n.n], locked = n.nightmare ? !data.cleared : n.n > data.unlocked;
-    return `<button data-night="${n.n}" ${locked ? 'disabled' : ''}${n.nightmare ? ' class="nm"' : ''}>${n.name}<span>${locked ? (n.nightmare ? '잠김 · 마지막 밤을 마치면 열림' : '잠김') : rec != null ? `최고 ${rec}점` : '기록 없음'}</span></button>`;
+  // 순서: 첫째·둘째·마지막 밤 → 하드 → 나이트메어
+  $('#night-list').innerHTML = [...NIGHTS].sort((a, b) => (a.hard ? 3.5 : a.n) - (b.hard ? 3.5 : b.n)).map((n) => {
+    const rec = data.records[n.n], locked = n.nightmare ? !data.cleared : n.n > data.unlocked, cls = n.hard ? 'hd' : n.nightmare ? 'nm' : '';
+    return `<button data-night="${n.n}" ${locked ? 'disabled' : ''}${cls ? ` class="${cls}"` : ''}>${n.name}<span>${locked ? (n.nightmare ? '잠김 · 마지막 밤을 마치면 열림' : '잠김') : rec != null ? `최고 ${rec}점` : '기록 없음'}</span></button>`;
   }).join('');
 }
 function openPanel(id) { document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== id; }); }
@@ -458,7 +459,7 @@ function finishNight(sum) {
   data.records[n] = Math.max(data.records[n] || 0, sum.score);
   if (n < 3) data.unlocked = Math.max(data.unlocked, n + 1); else if (n === 3) data.cleared = true;
   save(data); snd.ok();
-  if (NIGHTS[n - 1].nightmare) return showResult({ head: '근무 일지 · 철거 전날', title: '나이트메어 근무 완료', lines: NM_ENDING, sum, next: toTitle, nextLabel: '처음으로' });
+  if (NIGHTS[n - 1].nightmare) return showResult({ head: '근무 일지 · 철거 전날', title: `${NIGHTS[n - 1].name} 근무 완료`, lines: NM_ENDING, sum, next: toTitle, nextLabel: '처음으로' });
   if (n === 3) return showResult({ head: '근무 일지 · 최종', title: '06:00', lines: ENDING, sum, next: toTitle, nextLabel: '처음으로' });
   const comment = sum.missed === 0 && sum.wrong === 0 ? '흠잡을 데 없는 근무였다.' : sum.missed > 2 ? '처리하지 못한 것들이 아직 건물 안에 남아 있다.' : '무사히 아침을 맞았다.';
   showResult({ head: `근무 일지 · ${NIGHTS[n - 1].date}`, title: `${NIGHTS[n - 1].name} 근무 완료`, lines: ['06:00. 교대 시간이 되었다.', comment], sum, next: () => startNight(n + 1), nextLabel: '다음 밤' });
