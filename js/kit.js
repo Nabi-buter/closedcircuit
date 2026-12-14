@@ -206,13 +206,19 @@ export function shell(parent, w, d, h, m, o = {}) {
   if (m.ceil) slab(parent, m.ceil, x0 - t, h, z0 - t, x1 + t, h + t, z1, { uv: u.ceil });
   slab(parent, m.wall, x0 - t, 0, z0 - t, x1 + t, h, z0, { uv: u.wall }); // 안쪽 벽
   slab(parent, m.side || m.wall, x0 - t, 0, z0, x0, h, z1, { uv: u.wall });
-  slab(parent, m.side || m.wall, x1, 0, z0, x1 + t, h, z1, { uv: u.wall });
+  const cut = o.cutR; // 오른쪽 벽에 뚫은 출입구 [zA, zB, 높이]
+  if (cut) {
+    slab(parent, m.side || m.wall, x1, 0, z0, x1 + t, h, cut[0], { uv: u.wall });
+    slab(parent, m.side || m.wall, x1, 0, cut[1], x1 + t, h, z1, { uv: u.wall });
+    slab(parent, m.side || m.wall, x1, cut[2], cut[0], x1 + t, h, cut[1], { uv: u.wall });
+  } else slab(parent, m.side || m.wall, x1, 0, z0, x1 + t, h, z1, { uv: u.wall });
   slab(parent, m.side || m.wall, x0, 0, z1, x1, h, z1 + t, { uv: u.wall });
   if (o.base) { // 걸레받이
     const b = o.base, bh = 0.09;
     slab(parent, b, x0, 0, z0, x1, bh, z0 + 0.012);
     slab(parent, b, x0, 0, z0, x0 + 0.012, bh, z1);
-    slab(parent, b, x1 - 0.012, 0, z0, x1, bh, z1);
+    if (cut) { slab(parent, b, x1 - 0.012, 0, z0, x1, bh, cut[0]); slab(parent, b, x1 - 0.012, 0, cut[1], x1, bh, z1); }
+    else slab(parent, b, x1 - 0.012, 0, z0, x1, bh, z1);
   }
   if (o.wainscot) { // 아래쪽 벽 도장
     const [wm, wh] = o.wainscot;
@@ -234,6 +240,7 @@ export function door(R, parent, x, y, z, ry, o = {}) {
   slab(g, M('voidside', { color: 0x0c0c0b, rough: 1 }), -w / 2, 0, -0.5, -w / 2 + 0.01, h, 0);
   slab(g, M('voidside', { color: 0x0c0c0b, rough: 1 }), w / 2 - 0.01, 0, -0.5, w / 2, h, 0);
   slab(g, M('voidside', { color: 0x0c0c0b, rough: 1 }), -w / 2, h - 0.01, -0.5, w / 2, h, 0);
+  slab(g, M('voidfloor', { color: 0x101010, rough: 0.9 }), -w / 2, -0.01, -0.5, w / 2, 0, 0); // 문턱 너머 바닥
   const hinge = grp(g, -w / 2, 0, 0.01, o.open ? -(o.open === true ? 1.0 : o.open) : 0); hinge.userData.hinge = true;
   const leaf = grp(hinge, w / 2, 0, 0);
   const lm = o.mat ?? M('doorpaint', { color: 0x5f6258, rough: 0.55, tex: 'metal', bump: 0.15 });

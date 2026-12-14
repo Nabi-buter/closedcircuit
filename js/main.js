@@ -283,8 +283,9 @@ const hooks = {
 // 감시실 문 잠금(나이트메어)
 function lockDoor() {
   if (!sess || mode !== 'play' || !sess.cfg.intrude) return;
-  const r = sess.lock();
-  if (r === 'ok') { snd.slam(); glitch = Math.max(glitch, 0.3); addLog('시스템', '감시실 출입문 잠김'); toast('감시실 문을 잠갔습니다', 'good'); }
+  const ip = sess.intr ? sess.intr.p : 0, r = sess.lock();
+  // 이미 안으로 들어온 뒤라면 문이 닫히는 순간 화면이 잡음으로 크게 튀고, 걷히면 그것은 없다
+  if (r === 'ok') { snd.slam(); glitch = Math.max(glitch, ip > 0.45 ? 1 : 0.3); if (ip > 0.45) snd.switchCam(); addLog('시스템', '감시실 출입문 잠김'); toast('감시실 문을 잠갔습니다', 'good'); }
   else if (r === 'far') { snd.bad(); toast('문은 CAM 00 감시실 화면을 보면서만 잠글 수 있습니다', 'bad'); }
   else if (r === 'none') { snd.click(); toast('감시실 문은 이미 잠겨 있습니다', 'bad'); }
 }
@@ -478,7 +479,7 @@ function gameFrame(dt) {
   if (!sess || mode === 'result') return;
   glitch = Math.max(0, glitch - dt * 2.5);
   if (flickT > 0) { flickT -= dt; feed.dim = 0.25; if (flickT <= 0) { document.body.classList.remove('flick'); feed.dim = 0; } }
-  if (scan && mode !== 'dying') { scan.t -= dt; if (scan.t <= 0) resolveScan(); }
+  if (scan && mode !== 'dying') { scan.t -= Math.min(rawDt, 0.25); if (scan.t <= 0) resolveScan(); } // 확인 중 표시는 실제 시간으로(느린 기기에서 늘어지지 않게)
 
   if (dying) { dyingFrame(dt); return; }
 
@@ -702,4 +703,4 @@ for (const ev of ['pointerup', 'pointercancel']) $('#feed').addEventListener(ev,
 applySettings(); renderTitle();
 requestAnimationFrame(frame);
 // 디버그/확장용 훅
-window.__bs = { get sess() { return sess; }, get mode() { return mode; }, get bo() { return bo; }, ROOMS };
+window.__bs = { get sess() { return sess; }, get mode() { return mode; }, get bo() { return bo; }, get scan() { return scan; }, ROOMS };

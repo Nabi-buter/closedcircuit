@@ -650,7 +650,7 @@ const security = {
   view: { pos: [1.55, 2.32, 0.25], look: [-0.35, 0.8, -3.8], fov: 62 },
   glimpse: [0.3, -2.35], // 잠깐 비치는 그것이 서는 자리
   build(root, R) {
-    shell(root, 4.6, 4.4, 2.6, { floor: M('secfloor', { color: 0x4a4a46, rough: 0.6, tex: 'lino', bump: 0.3 }), ceil: M('ceilpanel', { color: 0xb3b0a5, rough: 0.9, tex: 'panel', bump: 0.4 }), wall: plaster(0x8e8c80) }, { base: base(), uv: { floor: 1.5, ceil: 1.2, wall: 2 } });
+    shell(root, 4.6, 4.4, 2.6, { floor: M('secfloor', { color: 0x4a4a46, rough: 0.6, tex: 'lino', bump: 0.3 }), ceil: M('ceilpanel', { color: 0xb3b0a5, rough: 0.9, tex: 'panel', bump: 0.4 }), wall: plaster(0x8e8c80) }, { base: base(), uv: { floor: 1.5, ceil: 1.2, wall: 2 }, cutR: [-2.41, -1.39, 2.11] });
     const dk = desk(root, 0, -4.0, 3.2, 0.75, 0, { top: M('secdesk', { color: 0x3a3936, rough: 0.5 }) });
     for (const [x, s] of [[-0.85, 2], [0, 3], [0.85, 5]]) monitor(R, dk, x, 0.74, -0.12, x * -0.25, { on: true, map: feedTex(s), color: 0xffffff, ei: 1.1, w: 0.62, h: 0.37 });
     // 벽걸이 모니터 4대

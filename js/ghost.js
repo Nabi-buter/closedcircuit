@@ -74,7 +74,7 @@ export function figure(parent, o = {}) {
     if (n.startsWith('hair') || n === 'lash' || n === 'brow') x.castShadow = false; // 머리카락 그림자가 몸을 새까맣게 덮지 않게
   });
   // 발밑에 고인 피
-  { const pm = new T.MeshStandardMaterial({ map: poolMap(), transparent: true, depthWrite: false, roughness: 0.15 }); const pl = plane(g, pm, 0.9, 0.9, 0.02, 0.004, 0.08, -Math.PI / 2); pl.userData.noShadow = true; pl.renderOrder = 1; }
+  { const pm = new T.MeshStandardMaterial({ map: poolMap(), transparent: true, depthWrite: false, roughness: 0.15 }); const pl = plane(g, pm, 0.9, 0.9, 0.02, 0.004, 0.08, -Math.PI / 2); pl.userData.noShadow = true; pl.renderOrder = 1; g.userData.pool = pl; }
   const P = poses[near ? 'near' : 'far'] || {};
   const B = (n) => bones[n] || bones[n.replace('.', '')] || bones[n.replace('.', '_')]; // glTF 로더가 이름의 점을 뺀다
   const baseQ = new Map();
@@ -101,3 +101,16 @@ export function posture(g, n) {
   r.updateMatrixWorld(true);
 }
 
+
+// 걷는 자세: ph는 걸음 위상, a는 보폭(0이면 서 있음). 오른다리는 끌듯이 덜 움직인다(절뚝이는 걸음)
+export function stride(g, ph, a = 1) {
+  const P = g.userData.pose; if (!P || !a) return;
+  const r = P.g, B = P.B, sL = Math.sin(ph), sR = Math.sin(ph + Math.PI);
+  turn(r, B('thigh.L'), 'x', -sL * 0.34 * a);
+  turn(r, B('shin.L'), 'x', Math.max(0, -Math.cos(ph)) * 0.55 * a);
+  turn(r, B('thigh.R'), 'x', -sR * 0.16 * a);
+  turn(r, B('shin.R'), 'x', Math.max(0, Math.cos(ph)) * 0.22 * a);
+  turn(r, B('spine'), 'z', Math.sin(ph) * 0.06 * a); // 몸이 좌우로 기운다
+  turn(r, B('upper_arm.L'), 'x', sR * 0.1 * a); turn(r, B('upper_arm.R'), 'x', sL * 0.06 * a); // 팔은 힘없이 흔들린다
+  r.updateMatrixWorld(true);
+}

@@ -1,6 +1,6 @@
 // 3D 장면을 굽는 렌더러. 방마다 장면을 한 번 만들고, 이상 현상에 따라 보이기/위치만 바꿔 다시 찍는다.
 import { T, Rig, facePlate } from './kit.js';
-import { figure, posture } from './ghost.js';
+import { figure, posture, stride } from './ghost.js';
 
 export const W = 640, H = 360;
 // 나이트메어: 카메라 방향(방 id → [좌우, 위아래] 라디안). 기본 방향에서 돌린 만큼
@@ -90,18 +90,30 @@ export function renderRoom(room, an, dark, c, glimpse = false) {
   if (b.self) b.self.visible = false;
   // 감시실 침입(나이트메어): 문이 조금씩 열리고, 그 틈으로 그것이 들어온다
   if (room.id === 'security') {
-    const ip = an && an.kind === 'intrude' ? Math.round(an.p * 12) / 12 : 0, d = b.objs.get('door');
-    if (d) d[0].traverse((o) => { if (o.userData.hinge) o.rotation.y = -Math.min(1, ip * 2.4) * 0.95; });
-    if (ip > 0.12) {
-      const g = b.ghost, k = (ip - 0.12) / 0.88, u = Math.max(0, (k - 0.45) / 0.55), x = k < 0.45 ? 2.72 - 0.72 * (k / 0.45) : 2.0 - 1.25 * u, z = -1.9 - 0.65 * u; // 문틈 → 문 안쪽 → 의자 뒤로
-      g.position.set(x, 0, z); g.rotation.y = Math.atan2(b.cam.position.x - x, b.cam.position.z - z) - 0.5 * (1 - k);
-      const t0 = g.userData.pose?.tilt; if (g.userData.pose) g.userData.pose.tilt = k > 0.55 ? -0.2 : 0.35; posture(g, 3 + Math.round(k * 4)); if (g.userData.pose) g.userData.pose.tilt = t0;
+    const ip = an && an.kind === 'intrude' ? Math.round(an.p * 30) / 30 : 0, d = b.objs.get('door');
+    const E = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
+    // 문: 먼저 한 뼘 열린 채 멈췄다가(틈으로 들여다본다), 들어올 때 천천히 반쯤 밀려 열린다
+    if (d) d[0].traverse((o) => { if (o.userData.hinge) o.rotation.y = -(0.2 * E(0.05, 0.22, ip) + 0.55 * E(0.5, 0.68, ip)); });
+    if (ip > 0.24) {
+      const g = b.ghost, P = g.userData.pose;
+      // 길: 문 밖 어둠(틈으로 반쯤 보인다) → 문턱 → 방 안 → 의자 뒤
+      const path = [[2.75, -1.66], [2.5, -1.62], [1.9, -1.78], [0.42, -2.42]];
+      const seg = ip < 0.5 ? [0, E(0.24, 0.44, ip)] : ip < 0.7 ? [1, E(0.5, 0.7, ip)] : [2, E(0.7, 0.94, ip)];
+      const [ax, az] = path[seg[0]], [bx, bz] = path[seg[0] + 1], x = ax + (bx - ax) * seg[1], z = az + (bz - az) * seg[1];
+      g.position.set(x, 0, z);
+      const toCam = Math.atan2(b.cam.position.x - x, b.cam.position.z - z), walkDir = Math.atan2(bx - ax, bz - az);
+      // 들여다볼 때는 몸을 비스듬히 하고 고개를 꺾는다 / 걸을 때는 가는 쪽을 보고 / 다 오면 천천히 카메라 쪽으로 돈다
+      const walking = ip >= 0.5 && ip < 0.94;
+      g.rotation.y = ip < 0.5 ? toCam - 0.9 : walking ? walkDir : walkDir + (toCam - walkDir) * E(0.94, 1, ip);
+      if (P) { const t0 = P.tilt; P.tilt = ip < 0.5 ? 0.6 : ip < 0.94 ? 0.32 : 0.32 - 0.5 * E(0.94, 1, ip); posture(g, 3); P.tilt = t0; }
+      if (walking) { let dist = 0; for (let i = 1; i < seg[0]; i++) dist += Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]); dist += Math.hypot(x - ax, z - az); stride(g, dist * 11.4, 1); g.position.y = -Math.abs(Math.sin(dist * 11.4)) * 0.025; }
+      if (g.userData.pool) g.userData.pool.visible = false; // 방금 걸어 들어왔으니 발밑 피 웅덩이는 없다
       g.visible = true;
     }
   }
   if (glimpse === 'self' && b.self) { b.self.visible = true; const y = b.objs.get('you'); if (y) y[0].visible = false; }
   else if (glimpse && room.glimpse && !(an && an.kind === 'intrude')) { // 침입 중인 감시실은 그 모습이 이미 그것이다 // 지정된 자리에 서서 카메라를 올려다본다('near'면 카메라 바로 앞에)
-    let [x, z] = room.glimpse; const g = b.ghost;
+    let [x, z] = room.glimpse; const g = b.ghost; if (g.userData.pool) g.userData.pool.visible = true;
     if (glimpse === 'near') {
       const f = new T.Vector3(); b.cam.getWorldDirection(f); f.y = 0; f.normalize();
       if (b.nearD == null) { // 머리가 화면 가운데 조금 아래에 오는 거리(카메라마다 높이·각도가 달라서 직접 찾는다)
